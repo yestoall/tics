@@ -138,7 +138,9 @@ struct DragTracker {
 /// Cuándo suena la rueda: un clic suave cada vez que avanza al menos una línea, como el trinquete
 /// de una rueda de verdad. Con el desplazamiento suave (Logi Options+ en las MX), la rueda no manda
 /// muescas sino un flujo de eventos, y deprisa varias líneas en cada uno: por eso el tope. El
-/// trackpad no suena: no tiene muescas, y se le distingue porque sus eventos traen fase o inercia
+/// trackpad no suena: no tiene muescas, y se le distingue porque sus eventos traen fase o inercia.
+/// La rueda del pulgar de las MX también trae fase, porque Options+ la inyecta como un gesto, pero
+/// esa sí suena: la delata el proceso que crea el evento
 struct ScrollTracker {
     /// Como mucho un clic cada tanto (ns), como en el arrastre
     static let minTickInterval: UInt64 = 35_000_000
@@ -146,8 +148,8 @@ struct ScrollTracker {
     private var lastTick: UInt64?
 
     /// Si con este evento de la rueda toca un clic
-    mutating func scroll(lines: Int64, phase: Int64, momentum: Int64, time: UInt64) -> Bool {
-        guard phase == 0, momentum == 0, lines > 0 else { return false }
+    mutating func scroll(lines: Int64, phase: Int64, momentum: Int64, isOptionsPlus: Bool = false, time: UInt64) -> Bool {
+        guard phase == 0 || isOptionsPlus, momentum == 0, lines > 0 else { return false }
         if let lastTick, time &- lastTick < Self.minTickInterval { return false }
         lastTick = time
         return true
@@ -191,7 +193,8 @@ struct MouseEventDecoder {
             return drag.move(to: raw.location, time: raw.timestamp).map { .dragTick(volume: $0) }
         case .scrollWheel:
             let ticks = scroll.scroll(
-                lines: raw.scrollLines, phase: raw.scrollPhase, momentum: raw.momentumPhase, time: raw.timestamp
+                lines: raw.scrollLines, phase: raw.scrollPhase, momentum: raw.momentumPhase,
+                isOptionsPlus: raw.isFromOptionsPlus, time: raw.timestamp
             )
             return ticks ? .scrollTick : nil
         case .leftMouseUp, .rightMouseUp, .otherMouseUp:
@@ -296,6 +299,8 @@ final class MouseMonitor {
         case _ where raw.type != .scrollWheel && silencesOptionsPlus && OptionsPlus.isAgent(pid: raw.sourcePID):
             log.debug("Callo un clic que inyecta Options+")
         default:
+            var raw = raw
+            raw.isFromOptionsPlus = raw.type == .scrollWheel && OptionsPlus.isAgent(pid: raw.sourcePID)
             if let event = decoder.decode(raw) { onMouse?(event) }
         }
     }
@@ -308,10 +313,14 @@ struct RawMouseEvent: Sendable {
     let timestamp: UInt64
     /// El proceso que lo creó, si lo ha inyectado un programa
     let sourcePID: pid_t
-    /// De la rueda: líneas que ha avanzado (en vertical y en horizontal) y su fase, que solo trae el trackpad
+    /// De la rueda: líneas que ha avanzado (en vertical y en horizontal) y su fase, que traen el
+    /// trackpad y la rueda del pulgar de las MX
     var scrollLines: Int64 = 0
     var scrollPhase: Int64 = 0
     var momentumPhase: Int64 = 0
+    /// De la rueda: si lo ha inyectado Logi Options+. Lo rellena `MouseMonitor`, que es el que
+    /// puede preguntar por el proceso
+    var isFromOptionsPlus = false
 }
 
 /// Igual que el del teclado: función de C sin capturas, con el monitor en `userInfo`

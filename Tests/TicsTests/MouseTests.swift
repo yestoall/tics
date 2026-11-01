@@ -144,6 +144,20 @@ private let ms: UInt64 = 1_000_000
     #expect(!coasting)
 }
 
+@Test func laRuedaDelPulgarSuenaAunqueTraigaFase() {
+    var scroll = ScrollTracker()
+    // Como la manda Options+: empieza, sigue en trocitos sin llegar a una línea,
+    // avanza 4 líneas y acaba. Valores medidos con la rueda de verdad
+    let starting = scroll.scroll(lines: 0, phase: 1, momentum: 0, isOptionsPlus: true, time: 0)
+    let creeping = scroll.scroll(lines: 0, phase: 2, momentum: 0, isOptionsPlus: true, time: 17 * ms)
+    let advancing = scroll.scroll(lines: 4, phase: 2, momentum: 0, isOptionsPlus: true, time: 34 * ms)
+    let ending = scroll.scroll(lines: 4, phase: 4, momentum: 0, isOptionsPlus: true, time: 134 * ms)
+    #expect(!starting)
+    #expect(!creeping)
+    #expect(advancing)
+    #expect(ending)
+}
+
 //- Lo que suena -
 
 private func constant(_ value: Float, ms: Double) -> AVAudioPCMBuffer {

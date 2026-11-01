@@ -8,10 +8,10 @@ import Testing
 
 private let ms: UInt64 = 1_000_000
 
-private func raw(_ type: CGEventType, x: Double = 0, at time: UInt64 = 0, lines: Int64 = 0, phase: Int64 = 0) -> RawMouseEvent {
+private func raw(_ type: CGEventType, x: Double = 0, at time: UInt64 = 0, lines: Int64 = 0, phase: Int64 = 0, fromOptionsPlus: Bool = false) -> RawMouseEvent {
     RawMouseEvent(
         type: type, location: CGPoint(x: x, y: 0), timestamp: time, sourcePID: 0,
-        scrollLines: lines, scrollPhase: phase, momentumPhase: 0
+        scrollLines: lines, scrollPhase: phase, momentumPhase: 0, isFromOptionsPlus: fromOptionsPlus
     )
 }
 
@@ -81,4 +81,9 @@ private func raw(_ type: CGEventType, x: Double = 0, at time: UInt64 = 0, lines:
     #expect(decoder.decode(raw(.scrollWheel, lines: 1)) == .scrollTick)
     #expect(decoder.decode(raw(.scrollWheel, at: 100 * ms, lines: 1, phase: 1)) == nil)
     #expect(decoder.decode(raw(.mouseMoved)) == nil)
+}
+
+@Test func laRuedaDelPulgarSuenaComoLaOtra() {
+    var decoder = MouseEventDecoder()
+    #expect(decoder.decode(raw(.scrollWheel, lines: 4, phase: 2, fromOptionsPlus: true)) == .scrollTick)
 }
