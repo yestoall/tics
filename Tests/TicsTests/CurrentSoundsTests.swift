@@ -39,9 +39,9 @@ private final class Disk {
     let disk = Disk()
     var sounds = try disk.makeSounds()
     var settings = KeyboardSettings()
-    settings.change(ChangedKey(key: KeyChord(keyA), packID: "holy-pandas", sourceKey: keyA))
+    settings.change(ChangedKey(key: KeyChord(keyA), source: .packKey(packID: "holy-pandas", key: keyA)))
     sounds.use(settings, packs: packs)
-    settings.change(ChangedKey(key: KeyChord(keyA), packID: "holy-pandas", sourceKey: keyA, pitch: 2, volume: 0.5))
+    settings.change(ChangedKey(key: KeyChord(keyA), source: .packKey(packID: "holy-pandas", key: keyA), pitch: 2, volume: 0.5))
     sounds.use(settings, packs: packs)
     #expect(disk.loaded == ["holy-pandas"])
 }
@@ -51,7 +51,7 @@ private final class Disk {
     var sounds = try disk.makeSounds()
     var settings = KeyboardSettings()
     settings[.space].packID = "holy-pandas"
-    settings.change(ChangedKey(key: KeyChord(keyA), packID: "holy-pandas", sourceKey: keyA))
+    settings.change(ChangedKey(key: KeyChord(keyA), source: .packKey(packID: "holy-pandas", key: keyA)))
     sounds.use(settings, packs: packs)
     // Menos: solo la tecla
     settings[.space].packID = nil
@@ -68,7 +68,7 @@ private final class Disk {
     var sounds = try disk.makeSounds()
     let pandas = try PackLoader(format: format).load(pack("holy-pandas"))
     var settings = KeyboardSettings()
-    settings.change(ChangedKey(key: KeyChord(keyA), packID: "holy-pandas", sourceKey: keyA))
+    settings.change(ChangedKey(key: KeyChord(keyA), source: .packKey(packID: "holy-pandas", key: keyA)))
     // Sin las copias de otro tono, que duran algo más o algo menos
     settings.variesPitch = false
     sounds.use(settings, packs: packs)
@@ -169,7 +169,7 @@ private func soundsWithCustomA(tone: Double = 0.5) throws -> (CurrentSounds, Cus
     var (sounds, store, custom) = try soundsWithCustomA()
     var settings = KeyboardSettings()
     settings.variesPitch = false
-    settings.change(ChangedKey(key: KeyChord(keyA), packID: nil, sourceKey: keyA, customSound: custom))
+    settings.change(ChangedKey(key: KeyChord(keyA), source: .custom(custom)))
     sounds.use(settings, packs: packs)
     let sound = sounds.sound(for: KeyEvent(keyCode: keyA, isDown: true))
     let pressed = try #require(sound)
@@ -186,7 +186,7 @@ private func soundsWithCustomA(tone: Double = 0.5) throws -> (CurrentSounds, Cus
     try FileManager.default.removeItem(at: store.folder)
     var settings = KeyboardSettings()
     settings.variesPitch = false
-    settings.change(ChangedKey(key: KeyChord(keyA), packID: nil, sourceKey: keyA, customSound: custom))
+    settings.change(ChangedKey(key: KeyChord(keyA), source: .custom(custom)))
     sounds.use(settings, packs: packs)
     let oreo = try PackLoader(format: format).load(pack("eg-oreo"))
     let sound = sounds.sound(for: KeyEvent(keyCode: keyA, isDown: true))
@@ -197,7 +197,7 @@ private func soundsWithCustomA(tone: Double = 0.5) throws -> (CurrentSounds, Cus
 @Test func unSonidoPropioNoSuenaEnLasRepeticiones() throws {
     var (sounds, _, custom) = try soundsWithCustomA()
     var settings = KeyboardSettings()
-    settings.change(ChangedKey(key: KeyChord(keyA), packID: nil, sourceKey: keyA, customSound: custom))
+    settings.change(ChangedKey(key: KeyChord(keyA), source: .custom(custom)))
     sounds.use(settings, packs: packs)
     #expect(sounds.sound(for: KeyEvent(keyCode: keyA, isDown: true)) != nil)
     // Mantenerla pulsada amontonaría el sonido entero hasta 30 veces por segundo

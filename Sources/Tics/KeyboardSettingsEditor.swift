@@ -102,13 +102,13 @@ final class KeyboardSettingsEditor {
             guard let chord = chordCapture.handle(event) else { return }
             stopCapturing()
             guard settings[chord] == nil else { return }
-            change(ChangedKey(key: chord, packID: nil, sourceKey: chord.keyCode))
+            change(ChangedKey(key: chord, source: .fromPack))
         case let .source(target):
             // Bloq Mayús «pulsa» al encenderse y «suelta» al apagarse: cualquiera de los dos la elige
             let isPress = (event.isDown || event.keyCode == KeyChord.capsLock) && !event.isRepeat
-            guard isPress, var changed = settings[target] else { return }
+            guard isPress, var changed = settings[target], let packID = changed.packID else { return }
             if event.keyCode != KeyChord.capsLock { mutedReleases.insert(event.keyCode) }
-            changed.sourceKey = event.keyCode
+            changed.source = .packKey(packID: packID, key: event.keyCode)
             change(changed)
             playSample(target)
         }
@@ -116,13 +116,17 @@ final class KeyboardSettingsEditor {
 
     //- Teclas cambiadas -
 
-    /// Al elegir de qué pack sale una tecla cambiada: la ventana espera la tecla de ese pack. Con
-    /// «Del pack», la tecla vuelve a ser la suya
+    /// Al elegir de qué pack sale una tecla cambiada: la ventana espera la tecla de ese pack, y
+    /// mientras tanto suena la que ya tenía o la suya. Con «Del pack», vuelve a sonar como en el pack
     func changePack(of key: KeyChord, to packID: String?) {
         guard var changed = settings[key] else { return }
-        changed.packID = packID
-        changed.customSound = nil
-        if packID == nil { changed.sourceKey = key.keyCode }
+        if let packID {
+            var sourceKey = key.keyCode
+            if case let .packKey(_, previous) = changed.source { sourceKey = previous }
+            changed.source = .packKey(packID: packID, key: sourceKey)
+        } else {
+            changed.source = .fromPack
+        }
         change(changed)
         if packID == nil { stopCapturing() } else { keyCapture = .source(of: key) }
         playSample(key)
@@ -133,14 +137,12 @@ final class KeyboardSettingsEditor {
     func setCustomSound(of key: KeyChord, from url: URL) {
         guard var changed = settings[key] else { return }
         do {
-            changed.customSound = try customSounds.importSound(from: url)
+            changed.source = .custom(try customSounds.importSound(from: url))
         } catch {
             log.error("No se pudo usar \(url.lastPathComponent, privacy: .public) como sonido propio: \(error.localizedDescription, privacy: .public)")
             unreadableFiles[key] = url.lastPathComponent
             return
         }
-        changed.packID = nil
-        changed.sourceKey = key.keyCode
         if keyCapture == .source(of: key) { stopCapturing() }
         change(changed)
         playSample(key)

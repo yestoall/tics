@@ -45,7 +45,7 @@ private func sameSounds(_ sounds: [AVAudioPCMBuffer], _ expected: [AVAudioPCMBuf
     let oreo = try load("eg-oreo")
     let pandas = try load("holy-pandas")
     var settings = KeyboardSettings()
-    settings.change(ChangedKey(key: KeyChord(keyA), packID: "holy-pandas", sourceKey: space))
+    settings.change(ChangedKey(key: KeyChord(keyA), source: .packKey(packID: "holy-pandas", key: space)))
     let sounds = KeyboardSounds(pack: oreo, settings: settings, sources: ["holy-pandas": pandas])
 
     #expect(sameSounds(sounds.sounds(for: keyA, isDown: true), pandas.sounds(for: space, isDown: true)))
@@ -59,7 +59,7 @@ private func sameSounds(_ sounds: [AVAudioPCMBuffer], _ expected: [AVAudioPCMBuf
     let oreo = try load("eg-oreo")
     let blue = try load("cherrymx-blue-abs")
     var settings = KeyboardSettings()
-    settings.change(ChangedKey(key: KeyChord(keyA), packID: "cherrymx-blue-abs", sourceKey: space))
+    settings.change(ChangedKey(key: KeyChord(keyA), source: .packKey(packID: "cherrymx-blue-abs", key: space)))
     let sounds = KeyboardSounds(pack: oreo, settings: settings, sources: ["cherrymx-blue-abs": blue])
 
     let level = Loudness.typical(of: sounds.sounds(for: keyA, isDown: true))
@@ -72,7 +72,7 @@ private func sameSounds(_ sounds: [AVAudioPCMBuffer], _ expected: [AVAudioPCMBuf
     let oreo = try load("eg-oreo")
     let blue = try load("cherrymx-blue-abs")
     var settings = KeyboardSettings()
-    settings.change(ChangedKey(key: KeyChord(keyReturn), packID: "cherrymx-blue-abs", sourceKey: space))
+    settings.change(ChangedKey(key: KeyChord(keyReturn), source: .packKey(packID: "cherrymx-blue-abs", key: space)))
     let sounds = KeyboardSounds(pack: oreo, settings: settings, sources: ["cherrymx-blue-abs": blue])
 
     let enter = oreo.only(.enter).typicalLoudness
@@ -86,7 +86,7 @@ private func sameSounds(_ sounds: [AVAudioPCMBuffer], _ expected: [AVAudioPCMBuf
     let blue = try load("cherrymx-blue-abs")
     for pitch in [0.25, 4.0] {
         var settings = KeyboardSettings()
-        settings.change(ChangedKey(key: KeyChord(keyA), packID: "cherrymx-blue-abs", sourceKey: space, pitch: pitch))
+        settings.change(ChangedKey(key: KeyChord(keyA), source: .packKey(packID: "cherrymx-blue-abs", key: space), pitch: pitch))
         let sounds = KeyboardSounds(pack: oreo, settings: settings, sources: ["cherrymx-blue-abs": blue])
         let level = Loudness.typical(of: sounds.sounds(for: keyA, isDown: true))
         let normal = oreo.only(.normal).typicalLoudness
@@ -98,7 +98,7 @@ private func sameSounds(_ sounds: [AVAudioPCMBuffer], _ expected: [AVAudioPCMBuf
     let oreo = try load("eg-oreo")
     let blue = try load("cherrymx-blue-abs")
     var settings = KeyboardSettings()
-    settings.change(ChangedKey(key: KeyChord(keyA), packID: "cherrymx-blue-abs", sourceKey: space, volume: 2))
+    settings.change(ChangedKey(key: KeyChord(keyA), source: .packKey(packID: "cherrymx-blue-abs", key: space), volume: 2))
     let sounds = KeyboardSounds(pack: oreo, settings: settings, sources: ["cherrymx-blue-abs": blue])
 
     let level = Loudness.typical(of: sounds.sounds(for: keyA, isDown: true))
@@ -111,7 +111,7 @@ private func sameSounds(_ sounds: [AVAudioPCMBuffer], _ expected: [AVAudioPCMBuf
     let pandas = try load("holy-pandas")
     for pitch in [2.0, 0.5] {
         var settings = KeyboardSettings()
-        settings.change(ChangedKey(key: KeyChord(keyA), packID: "holy-pandas", sourceKey: space, pitch: pitch))
+        settings.change(ChangedKey(key: KeyChord(keyA), source: .packKey(packID: "holy-pandas", key: space), pitch: pitch))
         let sounds = KeyboardSounds(pack: oreo, settings: settings, sources: ["holy-pandas": pandas])
         for isDown in [true, false] {
             let original = pandas.sounds(for: space, isDown: isDown).map { Double($0.frameLength) }.sorted()
@@ -127,7 +127,7 @@ private func sameSounds(_ sounds: [AVAudioPCMBuffer], _ expected: [AVAudioPCMBuf
 @Test func siFaltaElPackDeOrigenLaTeclaSuenaComoEnElPackActivo() throws {
     let oreo = try load("eg-oreo")
     var settings = KeyboardSettings()
-    settings.change(ChangedKey(key: KeyChord(keyA), packID: "user/borrado", sourceKey: space))
+    settings.change(ChangedKey(key: KeyChord(keyA), source: .packKey(packID: "user/borrado", key: space)))
     let sounds = KeyboardSounds(pack: oreo, settings: settings, sources: [:])
     #expect(sounds.sounds(for: keyA, isDown: true) == oreo.sounds(for: keyA, isDown: true))
 }
@@ -200,7 +200,7 @@ private func isScaled(_ copy: AVAudioPCMBuffer, of original: AVAudioPCMBuffer) -
     let blue = try load("cherrymx-blue-abs")
     var settings = KeyboardSettings()
     settings[.normal].packID = "holy-pandas"
-    settings.change(ChangedKey(key: KeyChord(keyA), packID: "cherrymx-blue-abs", sourceKey: space))
+    settings.change(ChangedKey(key: KeyChord(keyA), source: .packKey(packID: "cherrymx-blue-abs", key: space)))
     let sounds = KeyboardSounds(pack: oreo, settings: settings, sources: ["holy-pandas": pandas, "cherrymx-blue-abs": blue])
 
     #expect(sameSounds(sounds.sounds(for: keyA, isDown: true), blue.sounds(for: space, isDown: true)))
@@ -213,7 +213,7 @@ private func isScaled(_ copy: AVAudioPCMBuffer, of original: AVAudioPCMBuffer) -
     var group = KeyboardSettings()
     group[.normal].packID = "holy-pandas"
     var settings = group
-    settings.change(ChangedKey(key: KeyChord(keyA), packID: nil, sourceKey: keyA, pitch: 2, volume: 2))
+    settings.change(ChangedKey(key: KeyChord(keyA), source: .fromPack, pitch: 2, volume: 2))
     let base = KeyboardSounds(pack: oreo, settings: group, sources: ["holy-pandas": pandas])
     let sounds = KeyboardSounds(pack: oreo, settings: settings, sources: ["holy-pandas": pandas])
 
@@ -238,11 +238,11 @@ private func isScaled(_ copy: AVAudioPCMBuffer, of original: AVAudioPCMBuffer) -
     let pandas = try load("holy-pandas")
     var settings = KeyboardSettings()
     settings[.normal] = ChangedGroup(packID: "holy-pandas", pitch: 2)
-    settings.change(ChangedKey(key: KeyChord(keyA), packID: "holy-pandas", sourceKey: space, pitch: 0.5))
-    settings.change(ChangedKey(key: KeyChord(keyReturn), packID: "holy-pandas", sourceKey: keyA))
+    settings.change(ChangedKey(key: KeyChord(keyA), source: .packKey(packID: "holy-pandas", key: space), pitch: 0.5))
+    settings.change(ChangedKey(key: KeyChord(keyReturn), source: .packKey(packID: "holy-pandas", key: keyA)))
     let sources = ["holy-pandas": pandas]
     let before = KeyboardSounds(pack: oreo, settings: settings, sources: sources)
-    settings.change(ChangedKey(key: KeyChord(keyReturn), packID: "holy-pandas", sourceKey: keyA, volume: 2))
+    settings.change(ChangedKey(key: KeyChord(keyReturn), source: .packKey(packID: "holy-pandas", key: keyA), volume: 2))
     let after = before.updated(settings: settings, sources: sources, custom: [:])
 
     func same(_ key: UInt16) -> Bool {
@@ -261,7 +261,7 @@ private func isScaled(_ copy: AVAudioPCMBuffer, of original: AVAudioPCMBuffer) -
     let pandas = try load("holy-pandas")
     var settings = KeyboardSettings()
     settings[.space].packID = "holy-pandas"
-    settings.change(ChangedKey(key: KeyChord(keyReturn), packID: "holy-pandas", sourceKey: keyA))
+    settings.change(ChangedKey(key: KeyChord(keyReturn), source: .packKey(packID: "holy-pandas", key: keyA)))
     let use = try #require(settings.sources["holy-pandas"])
     #expect(use == SourceUse(groups: [.space], keys: [keyA]))
 
@@ -290,7 +290,7 @@ private func isScaled(_ copy: AVAudioPCMBuffer, of original: AVAudioPCMBuffer) -
     var settings = KeyboardSettings()
     settings[.normal].packID = "holy-pandas"
     settings[.wide] = ChangedGroup(packID: nil, pitch: 0.5, volume: 2)
-    settings.change(ChangedKey(key: KeyChord(keyA), packID: "eg-oreo", sourceKey: space))
+    settings.change(ChangedKey(key: KeyChord(keyA), source: .packKey(packID: "eg-oreo", key: space)))
     let data = try JSONEncoder().encode(settings)
     #expect(try JSONDecoder().decode(KeyboardSettings.self, from: data) == settings)
 }
@@ -303,12 +303,12 @@ private func isScaled(_ copy: AVAudioPCMBuffer, of original: AVAudioPCMBuffer) -
 
 @Test func cambiarOtraVezUnaTeclaSustituyeLoQueTenia() {
     var settings = KeyboardSettings()
-    settings.change(ChangedKey(key: KeyChord(keyA), packID: "holy-pandas", sourceKey: space))
-    settings.change(ChangedKey(key: KeyChord(keyReturn), packID: "eg-oreo", sourceKey: keyReturn))
-    settings.change(ChangedKey(key: KeyChord(keyA), packID: "turquoise", sourceKey: keyA))
+    settings.change(ChangedKey(key: KeyChord(keyA), source: .packKey(packID: "holy-pandas", key: space)))
+    settings.change(ChangedKey(key: KeyChord(keyReturn), source: .packKey(packID: "eg-oreo", key: keyReturn)))
+    settings.change(ChangedKey(key: KeyChord(keyA), source: .packKey(packID: "turquoise", key: keyA)))
     #expect(settings.changedKeys == [
-        ChangedKey(key: KeyChord(keyA), packID: "turquoise", sourceKey: keyA),
-        ChangedKey(key: KeyChord(keyReturn), packID: "eg-oreo", sourceKey: keyReturn),
+        ChangedKey(key: KeyChord(keyA), source: .packKey(packID: "turquoise", key: keyA)),
+        ChangedKey(key: KeyChord(keyReturn), source: .packKey(packID: "eg-oreo", key: keyReturn)),
     ])
     settings.remove(KeyChord(keyA))
     #expect(settings.changedKeys.map(\.key.keyCode) == [keyReturn])
@@ -316,8 +316,8 @@ private func isScaled(_ copy: AVAudioPCMBuffer, of original: AVAudioPCMBuffer) -
 
 @Test func losAjustesDelTecladoSeGuardanYSeRecuperanIguales() throws {
     var settings = KeyboardSettings()
-    settings.change(ChangedKey(key: KeyChord(keyA), packID: "holy-pandas", sourceKey: space))
-    settings.change(ChangedKey(key: KeyChord(0x37), packID: KeySynth.packID, sourceKey: keyReturn)) // Cmd
+    settings.change(ChangedKey(key: KeyChord(keyA), source: .packKey(packID: "holy-pandas", key: space)))
+    settings.change(ChangedKey(key: KeyChord(0x37), source: .packKey(packID: KeySynth.packID, key: keyReturn))) // Cmd
     let data = try JSONEncoder().encode(settings)
     #expect(try JSONDecoder().decode(KeyboardSettings.self, from: data) == settings)
 }
@@ -326,7 +326,7 @@ private func isScaled(_ copy: AVAudioPCMBuffer, of original: AVAudioPCMBuffer) -
     // Recién elegida, antes de escoger de qué pack sale: si cambias de pack, suena con el nuevo
     let pandas = try load("holy-pandas")
     var settings = KeyboardSettings()
-    settings.change(ChangedKey(key: KeyChord(keyA), packID: nil, sourceKey: keyA))
+    settings.change(ChangedKey(key: KeyChord(keyA), source: .fromPack))
     let sounds = KeyboardSounds(pack: pandas, settings: settings, sources: [:])
     #expect(settings.sources.isEmpty)
     #expect(sounds.sounds(for: keyA, isDown: true) == pandas.sounds(for: keyA, isDown: true))
@@ -342,7 +342,7 @@ private func isScaled(_ copy: AVAudioPCMBuffer, of original: AVAudioPCMBuffer) -
 @Test func loGuardadoAntesDelTonoYElVolumenSeLeeAUnoPorUno() throws {
     let json = #"{"changedKeys":[{"key":0,"packID":"holy-pandas","sourceKey":49}]}"#
     let settings = try JSONDecoder().decode(KeyboardSettings.self, from: Data(json.utf8))
-    #expect(settings[KeyChord(keyA)] == ChangedKey(key: KeyChord(keyA), packID: "holy-pandas", sourceKey: space))
+    #expect(settings[KeyChord(keyA)] == ChangedKey(key: KeyChord(keyA), source: .packKey(packID: "holy-pandas", key: space)))
     #expect(settings[KeyChord(keyA)]?.pitch == 1)
     #expect(settings[KeyChord(keyA)]?.volume == 1)
 }
@@ -350,7 +350,7 @@ private func isScaled(_ copy: AVAudioPCMBuffer, of original: AVAudioPCMBuffer) -
 @Test func unaTeclaDelPackSeAjustaSobreLoQueSuenaEnElPackActivo() throws {
     let pandas = try load("holy-pandas")
     var settings = KeyboardSettings()
-    settings.change(ChangedKey(key: KeyChord(keyA), packID: nil, sourceKey: keyA, pitch: 2, volume: 2))
+    settings.change(ChangedKey(key: KeyChord(keyA), source: .fromPack, pitch: 2, volume: 2))
     let sounds = KeyboardSounds(pack: pandas, settings: settings, sources: [:])
 
     let own = pandas.sounds(for: keyA, isDown: true)
@@ -371,7 +371,7 @@ private let leftCmd: UInt16 = 0x37
     let oreo = try load("eg-oreo")
     let blue = try load("cherrymx-blue-abs")
     var settings = KeyboardSettings()
-    settings.change(ChangedKey(key: cmdA, packID: "cherrymx-blue-abs", sourceKey: space))
+    settings.change(ChangedKey(key: cmdA, source: .packKey(packID: "cherrymx-blue-abs", key: space)))
     let sounds = KeyboardSounds(pack: oreo, settings: settings, sources: ["cherrymx-blue-abs": blue])
 
     #expect(sameSounds(sounds.sounds(for: cmdA, isDown: true), blue.sounds(for: space, isDown: true)))
@@ -383,7 +383,7 @@ private let leftCmd: UInt16 = 0x37
     let oreo = try load("eg-oreo")
     let blue = try load("cherrymx-blue-abs")
     var settings = KeyboardSettings()
-    settings.change(ChangedKey(key: cmdA, packID: "cherrymx-blue-abs", sourceKey: space))
+    settings.change(ChangedKey(key: cmdA, source: .packKey(packID: "cherrymx-blue-abs", key: space)))
     var sounds = KeyboardSounds(pack: oreo, settings: settings, sources: ["cherrymx-blue-abs": blue])
 
     let others = CGEventFlags.maskAlphaShift.rawValue | CGEventFlags.maskSecondaryFn.rawValue
@@ -402,8 +402,8 @@ private let leftCmd: UInt16 = 0x37
     let pandas = try load("holy-pandas")
     let blue = try load("cherrymx-blue-abs")
     var settings = KeyboardSettings()
-    settings.change(ChangedKey(key: cmdA, packID: "cherrymx-blue-abs", sourceKey: space))
-    settings.change(ChangedKey(key: KeyChord(keyA), packID: "holy-pandas", sourceKey: space))
+    settings.change(ChangedKey(key: cmdA, source: .packKey(packID: "cherrymx-blue-abs", key: space)))
+    settings.change(ChangedKey(key: KeyChord(keyA), source: .packKey(packID: "holy-pandas", key: space)))
     let sounds = KeyboardSounds(pack: oreo, settings: settings, sources: ["holy-pandas": pandas, "cherrymx-blue-abs": blue])
 
     #expect(sameSounds(sounds.sounds(for: cmdA, isDown: true), blue.sounds(for: space, isDown: true)))
@@ -416,8 +416,8 @@ private let leftCmd: UInt16 = 0x37
     let oreo = try load("eg-oreo")
     let pandas = try load("holy-pandas")
     var settings = KeyboardSettings()
-    settings.change(ChangedKey(key: KeyChord(keyA), packID: "holy-pandas", sourceKey: space))
-    settings.change(ChangedKey(key: cmdA, packID: nil, sourceKey: keyA, volume: 2))
+    settings.change(ChangedKey(key: KeyChord(keyA), source: .packKey(packID: "holy-pandas", key: space)))
+    settings.change(ChangedKey(key: cmdA, source: .fromPack, volume: 2))
     let sounds = KeyboardSounds(pack: oreo, settings: settings, sources: ["holy-pandas": pandas])
 
     let key = sounds.sounds(for: keyA, isDown: true)
@@ -430,7 +430,7 @@ private let leftCmd: UInt16 = 0x37
     let oreo = try load("eg-oreo")
     let blue = try load("cherrymx-blue-abs")
     var settings = KeyboardSettings()
-    settings.change(ChangedKey(key: cmdA, packID: "cherrymx-blue-abs", sourceKey: space))
+    settings.change(ChangedKey(key: cmdA, source: .packKey(packID: "cherrymx-blue-abs", key: space)))
     var sounds = KeyboardSounds(pack: oreo, settings: settings, sources: ["cherrymx-blue-abs": blue])
 
     // Pulsar ⌘A, soltar el Cmd y soltar la A
@@ -448,7 +448,7 @@ private let leftCmd: UInt16 = 0x37
     let pandas = try load("holy-pandas")
     let blue = try load("cherrymx-blue-abs")
     var settings = KeyboardSettings()
-    settings.change(ChangedKey(key: cmdA, packID: "cherrymx-blue-abs", sourceKey: space))
+    settings.change(ChangedKey(key: cmdA, source: .packKey(packID: "cherrymx-blue-abs", key: space)))
     var sounds = KeyboardSounds(pack: oreo, settings: settings, sources: ["cherrymx-blue-abs": blue])
 
     // ⌘A abajo mientras cambias de pack: al soltar la A sigue siendo ⌘A
@@ -467,8 +467,8 @@ private let leftCmd: UInt16 = 0x37
 
 @Test func unAtajoSeGuardaYSeRecuperaIgual() throws {
     var settings = KeyboardSettings()
-    settings.change(ChangedKey(key: KeyChord(keyCode: keyA, flags: cmd | shift), packID: "holy-pandas", sourceKey: space))
-    settings.change(ChangedKey(key: KeyChord(keyA), packID: "eg-oreo", sourceKey: keyA))
+    settings.change(ChangedKey(key: KeyChord(keyCode: keyA, flags: cmd | shift), source: .packKey(packID: "holy-pandas", key: space)))
+    settings.change(ChangedKey(key: KeyChord(keyA), source: .packKey(packID: "eg-oreo", key: keyA)))
     let data = try JSONEncoder().encode(settings)
     let decoded = try JSONDecoder().decode(KeyboardSettings.self, from: data)
     #expect(decoded == settings)
@@ -513,4 +513,55 @@ private let leftCmd: UInt16 = 0x37
     func lengths(_ buffers: [AVAudioPCMBuffer]) -> Set<AVAudioFrameCount> { Set(buffers.map(\.frameLength)) }
     #expect(lengths(sounds.sounds(for: keyReturn, isDown: true)) == lengths(blue.only(.enter).sounds(for: keyReturn, isDown: true)))
     #expect(lengths(sounds.sounds(for: 0x33, isDown: true)) == lengths(oreo.sounds(for: 0x33, isDown: true)))
+}
+
+//- Lo guardado -
+
+/// Una tecla cambiada como la guardaba la 0.4.0: así la sigue leyendo esa versión si vuelves a ella
+private struct StoredChangedKey: Decodable, Equatable {
+    let key: KeyChord
+    let packID: String?
+    let sourceKey: UInt16
+    let customSound: CustomSound?
+}
+
+private func decodeChangedKey(_ json: String) throws -> ChangedKey {
+    try JSONDecoder().decode(ChangedKey.self, from: Data(json.utf8))
+}
+
+private func storedAsBefore(_ changed: ChangedKey) throws -> StoredChangedKey {
+    try JSONDecoder().decode(StoredChangedKey.self, from: JSONEncoder().encode(changed))
+}
+
+@Test func loGuardadoSinPackSeLeeDelPack() throws {
+    #expect(try decodeChangedKey(#"{"key":0,"sourceKey":0}"#).source == .fromPack)
+}
+
+@Test func loGuardadoConPackSeLeeConLaTeclaDeEsePack() throws {
+    let changed = try decodeChangedKey(#"{"key":0,"packID":"holy-pandas","sourceKey":49}"#)
+    #expect(changed.source == .packKey(packID: "holy-pandas", key: space))
+}
+
+@Test func loGuardadoConSonidoPropioSeLeeConElAunqueTraigaPack() throws {
+    let ding = CustomSound(file: "1234.caf", name: "ding.wav")
+    let alone = try decodeChangedKey(#"{"key":0,"sourceKey":0,"customSound":{"file":"1234.caf","name":"ding.wav"}}"#)
+    let withPack = try decodeChangedKey(
+        #"{"key":0,"packID":"holy-pandas","sourceKey":49,"customSound":{"file":"1234.caf","name":"ding.wav"}}"#
+    )
+    #expect(alone.source == .custom(ding))
+    #expect(withPack.source == .custom(ding))
+}
+
+@Test func seGuardaComoEnLasVersionesAnteriores() throws {
+    let ding = CustomSound(file: "1234.caf", name: "ding.wav")
+    let fromPack = ChangedKey(key: KeyChord(keyA), source: .fromPack)
+    let packKey = ChangedKey(key: KeyChord(keyA), source: .packKey(packID: "holy-pandas", key: space))
+    let custom = ChangedKey(key: KeyChord(keyA), source: .custom(ding))
+    #expect(try storedAsBefore(fromPack) == StoredChangedKey(key: KeyChord(keyA), packID: nil, sourceKey: keyA, customSound: nil))
+    #expect(try storedAsBefore(packKey) == StoredChangedKey(key: KeyChord(keyA), packID: "holy-pandas", sourceKey: space, customSound: nil))
+    #expect(try storedAsBefore(custom) == StoredChangedKey(key: KeyChord(keyA), packID: nil, sourceKey: keyA, customSound: ding))
+    // Y vuelve igual
+    for changed in [fromPack, packKey, custom] {
+        #expect(try JSONDecoder().decode(ChangedKey.self, from: JSONEncoder().encode(changed)) == changed)
+    }
 }

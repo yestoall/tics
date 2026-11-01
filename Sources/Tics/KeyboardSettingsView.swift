@@ -334,7 +334,7 @@ private struct ChangedKeyRow: View {
             Spacer()
             // La tecla de ese pack que suena en esta. Solo con un pack elegido: con «Del pack» es la
             // suya, y el botón sería un duplicado
-            if changed.packID != nil {
+            if case let .packKey(_, sourceKey) = changed.source {
                 Text("con")
                     .foregroundStyle(.secondary)
                     .fixedSize()
@@ -343,7 +343,7 @@ private struct ChangedKeyRow: View {
                         if isCapturingSource {
                             Text("Pulsa una tecla…")
                         } else {
-                            Text(verbatim: KeyName.of(changed.sourceKey))
+                            Text(verbatim: KeyName.of(sourceKey))
                         }
                     }
                     .textCase(.uppercase)

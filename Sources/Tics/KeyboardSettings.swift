@@ -1,9 +1,9 @@
 //· KeyboardSettings ·
 // Los ajustes del teclado: los grupos de teclas, cada uno con las teclas de otro pack, y las teclas
-// cambiadas, cada una con el sonido de una tecla de otro pack. Son una capa encima del pack que
-// tengas puesto, así que valen con todos. Solo hay un juego, que se guarda en las preferencias
-// cada vez que cambia (el tono y el volumen, al soltar su slider). Tienen los mismos topes que los
-// del ratón (SoundSettings).
+// cambiadas, cada una con el sonido de una tecla de otro pack o con un sonido propio. Son una capa
+// encima del pack que tengas puesto, así que valen con todos. Solo hay un juego, que se guarda en
+// las preferencias cada vez que cambia (el tono y el volumen, al soltar su slider). Tienen los
+// mismos topes que los del ratón (SoundSettings).
 
 /// Un grupo de teclas que suena con las teclas de otro pack: cada una con la suya, a la altura del
 /// mismo grupo en el pack activo
@@ -35,25 +35,39 @@ extension ChangedGroup {
     }
 }
 
-/// Una tecla o un atajo que suena con el sonido de una tecla de otro pack, a la altura de su grupo
-/// en el pack activo
-struct ChangedKey: Codable, Equatable, Identifiable, Sendable {
+/// Una tecla o un atajo que suena con el sonido de una tecla de otro pack o con un sonido propio, a
+/// la altura de su grupo en el pack activo
+struct ChangedKey: Equatable, Identifiable, Sendable {
+    /// De dónde sale lo que suena
+    enum Source: Equatable, Sendable {
+        /// «Del pack», como recién elegida la tecla: suena como en el pack activo, cambies al que cambies
+        case fromPack
+        /// La tecla `key` del pack `packID`
+        case packKey(packID: String, key: UInt16)
+        /// Un fichero tuyo (CustomSoundStore)
+        case custom(CustomSound)
+    }
+
     /// La tecla o el atajo que cambia. En un atajo, las modificadoras siguen sonando como siempre:
     /// lo que cambia es la tecla
     var key: KeyChord
-    /// El id del pack del que sale el sonido. Sin él («Del pack», recién elegida la tecla), suena
-    /// como en el pack activo, cambies al que cambies
-    var packID: String?
-    /// La tecla de ese pack que suena
-    var sourceKey: UInt16
+    var source: Source
     /// Multiplica la velocidad de la grabación: más agudo es más corto. Pulsar y soltar van juntos
     var pitch = 1.0
     /// Multiplica la altura a la que suena, la del pack activo
     var volume = 1.0
-    /// Un fichero tuyo en vez de la tecla de un pack (CustomSoundStore). Con él, `packID` no cuenta
-    var customSound: CustomSound?
 
     var id: KeyChord { key }
+
+    /// El pack del que sale, si sale de otro pack
+    var packID: String? {
+        if case let .packKey(packID, _) = source { packID } else { nil }
+    }
+
+    /// Su sonido propio, si lo tiene
+    var customSound: CustomSound? {
+        if case let .custom(sound) = source { sound } else { nil }
+    }
 
     /// Si suena distinto de su grabación
     var isTuned: Bool { pitch != 1 || volume != 1 }
@@ -67,19 +81,49 @@ struct ChangedKey: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
-extension ChangedKey {
+/// Se guarda como en las versiones anteriores, con el origen en tres campos sueltos: `packID`,
+/// `sourceKey` y `customSound`. Así lo guardado por cualquiera de ellas se lee igual, y ellas leen
+/// lo que guarda esta si vuelves atrás
+extension ChangedKey: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case key, packID, sourceKey, pitch, volume, customSound
+    }
+
     /// Lo guardado antes del tono y el volumen no los trae: se leen a 1×; ni lo de antes de los
-    /// sonidos propios, que se lee sin él. En una extensión, para no perder el init de todos los
-    /// campos
+    /// sonidos propios, que se lee sin él. Con un sonido propio, `packID` no cuenta
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         key = try container.decode(KeyChord.self, forKey: .key)
-        packID = try container.decodeIfPresent(String.self, forKey: .packID)
-        sourceKey = try container.decode(UInt16.self, forKey: .sourceKey)
+        let packID = try container.decodeIfPresent(String.self, forKey: .packID)
+        let sourceKey = try container.decode(UInt16.self, forKey: .sourceKey)
+        if let sound = try container.decodeIfPresent(CustomSound.self, forKey: .customSound) {
+            source = .custom(sound)
+        } else if let packID {
+            source = .packKey(packID: packID, key: sourceKey)
+        } else {
+            source = .fromPack
+        }
         pitch = try container.decodeIfPresent(Double.self, forKey: .pitch) ?? 1
         volume = try container.decodeIfPresent(Double.self, forKey: .volume) ?? 1
-        customSound = try container.decodeIfPresent(CustomSound.self, forKey: .customSound)
         self = clamped
+    }
+
+    /// Sin otro pack, la tecla de origen es la suya, como guardaban las versiones anteriores
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(key, forKey: .key)
+        switch source {
+        case .fromPack:
+            try container.encode(key.keyCode, forKey: .sourceKey)
+        case let .packKey(packID, sourceKey):
+            try container.encode(packID, forKey: .packID)
+            try container.encode(sourceKey, forKey: .sourceKey)
+        case let .custom(sound):
+            try container.encode(key.keyCode, forKey: .sourceKey)
+            try container.encode(sound, forKey: .customSound)
+        }
+        try container.encode(pitch, forKey: .pitch)
+        try container.encode(volume, forKey: .volume)
     }
 }
 
@@ -131,8 +175,8 @@ struct KeyboardSettings: Codable, Equatable, Sendable {
         for (group, changed) in changedGroups {
             if let id = changed.packID { result[id, default: SourceUse()].groups.insert(group) }
         }
-        for changed in changedKeys where changed.customSound == nil {
-            if let id = changed.packID { result[id, default: SourceUse()].keys.insert(changed.sourceKey) }
+        for changed in changedKeys {
+            if case let .packKey(id, key) = changed.source { result[id, default: SourceUse()].keys.insert(key) }
         }
         return result
     }

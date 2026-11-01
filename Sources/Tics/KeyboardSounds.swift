@@ -154,18 +154,15 @@ struct KeyboardSounds {
         // Las teclas antes que los atajos, que pueden partir de ellas
         let changedKeys = settings.changedKeys.filter { !$0.key.isShortcut } + settings.changedKeys.filter(\.key.isShortcut)
         for changed in changedKeys {
-            let fromPack = changed.packID == nil && changed.customSound == nil
             let recipe = KeyRecipe(
-                changed: changed, base: fromPack ? base(of: changed.key) : nil,
+                changed: changed, base: changed.source == .fromPack ? base(of: changed.key) : nil,
                 hasCustomSound: changed.customSound.map { custom[$0] != nil } ?? false
             )
             if let layer = previous?.keys[changed.key], layer.recipe == recipe {
                 keys[changed.key] = layer
                 continue
             }
-            // Una tecla «Del pack» no la necesita: se queda a su propia altura
-            let target = fromPack ? nil : loudness(of: KeyGroup(keyCode: changed.key.keyCode))
-            if let sounds = sounds(of: changed, groupLoudness: target, sources: sources, custom: custom) {
+            if let sounds = sounds(of: changed, sources: sources, custom: custom) {
                 keys[changed.key] = Layer(recipe: recipe, sounds: sounds)
             }
         }
@@ -199,28 +196,28 @@ struct KeyboardSounds {
     /// una Return de otro pack suena como la Return del pack activo. Un sonido propio, igual, y
     /// solo al pulsar: es un sonido entero. Una tecla «Del pack» parte de lo que ya suena en ella,
     /// con su propia altura: a 1× no cambia nada
-    private func sounds(
-        of changed: ChangedKey, groupLoudness: Float?, sources: [String: LoadedPack],
-        custom: [CustomSound: AVAudioPCMBuffer]
+    private mutating func sounds(
+        of changed: ChangedKey, sources: [String: LoadedPack], custom: [CustomSound: AVAudioPCMBuffer]
     ) -> Sounds? {
         let original: Sounds
         let target: Float
-        if let sound = changed.customSound, let groupLoudness {
-            // Si falta la copia, suena lo de debajo, como si no estuviera cambiada
-            guard let buffer = custom[sound] else { return nil }
-            original = Sounds(down: [buffer], up: [])
-            target = groupLoudness
-        } else if let id = changed.packID, let groupLoudness {
-            guard let source = sources[id] else { return nil }
-            original = Sounds(
-                down: source.sounds(for: changed.sourceKey, isDown: true),
-                up: source.sounds(for: changed.sourceKey, isDown: false)
-            )
-            target = groupLoudness
-        } else {
+        switch changed.source {
+        case .fromPack:
             guard changed.isTuned else { return nil }
             original = Sounds(down: below(changed.key, isDown: true), up: below(changed.key, isDown: false))
             target = Loudness.typical(of: original.down)
+        case let .packKey(packID, sourceKey):
+            guard let source = sources[packID] else { return nil }
+            original = Sounds(
+                down: source.sounds(for: sourceKey, isDown: true),
+                up: source.sounds(for: sourceKey, isDown: false)
+            )
+            target = loudness(of: KeyGroup(keyCode: changed.key.keyCode))
+        case let .custom(sound):
+            // Si falta la copia, suena lo de debajo, como si no estuviera cambiada
+            guard let buffer = custom[sound] else { return nil }
+            original = Sounds(down: [buffer], up: [])
+            target = loudness(of: KeyGroup(keyCode: changed.key.keyCode))
         }
         // Un pack de una sola tecla: el tono y la altura, como en cualquier pack
         let key = changed.key.keyCode

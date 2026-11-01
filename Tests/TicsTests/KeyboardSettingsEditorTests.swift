@@ -60,7 +60,7 @@ private final class Bench {
     let bench = Bench()
     bench.editor.capture(.newKey)
     #expect(bench.sounding(down(keyA), up(keyA)).isEmpty)
-    #expect(bench.editor.settings[KeyChord(keyA)] == ChangedKey(key: KeyChord(keyA), packID: nil, sourceKey: keyA))
+    #expect(bench.editor.settings[KeyChord(keyA)] == ChangedKey(key: KeyChord(keyA), source: .fromPack))
     #expect(bench.editor.keyCapture == nil)
 }
 
@@ -156,7 +156,7 @@ private final class Bench {
 @MainActor @Test func laTeclaDeOrigenSeEligeSuenaSuMuestraYSeSigueEsperando() {
     let bench = benchWaitingForSource()
     #expect(bench.sounding(down(keyB), down(keyB, repeat: true), up(keyB)).isEmpty)
-    #expect(bench.editor.settings[KeyChord(keyA)]?.sourceKey == keyB)
+    #expect(bench.editor.settings[KeyChord(keyA)]?.source == .packKey(packID: "holy-pandas", key: keyB))
     #expect(bench.samples == [KeyChord(keyA), KeyChord(keyA)])
     // Para probar otra
     #expect(bench.editor.keyCapture == .source(of: KeyChord(keyA)))
@@ -166,7 +166,7 @@ private final class Bench {
     let bench = benchWaitingForSource()
     _ = bench.sounding(down(keyB), up(keyB))
     bench.editor.changePack(of: KeyChord(keyA), to: nil)
-    #expect(bench.editor.settings[KeyChord(keyA)]?.sourceKey == keyA)
+    #expect(bench.editor.settings[KeyChord(keyA)]?.source == .fromPack)
     #expect(bench.editor.keyCapture == nil)
 }
 
