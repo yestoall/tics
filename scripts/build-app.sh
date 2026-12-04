@@ -21,7 +21,21 @@ if [ "$CONFIG" = "dist" ]; then
 else
   # Firmar siempre con el mismo certificado hace que macOS recuerde el permiso entre compilaciones.
   # Sin ese certificado, firma ad hoc: funciona, pero macOS vuelve a pedir el permiso en cada compilación
-  IDENTITY="${SIGN_IDENTITY:-Apple Development}"
+  # Con más de un «Apple Development» en el llavero (otro equipo), codesign no sabe cuál elegir: se
+  # coge el del equipo de TICS, que es el que tiene el permiso del teclado (2026-12-04)
+  TEAM="T46UK2MQA2"
+  IDENTITY="${SIGN_IDENTITY:-}"
+  if [ -z "$IDENTITY" ]; then
+    for HASH in $(security find-identity -v -p codesigning | awk '/"Apple Development/ { print $2 }'); do
+      if security find-certificate -a -Z -c "Apple Development" -p | awk -v h="$HASH" '
+          /^SHA-1 hash:/ { keep = ($3 == h) } keep' | openssl x509 -noout -subject 2>/dev/null | grep -q "OU=$TEAM"; then
+        IDENTITY="$HASH"
+        break
+      fi
+    done
+    # Quien compila TICS con su propia cuenta no tiene ese: vale el suyo
+    IDENTITY="${IDENTITY:-Apple Development}"
+  fi
   if [ "$IDENTITY" != "-" ] && ! security find-identity -v -p codesigning | grep -q "$IDENTITY"; then
     echo "No está el certificado «${IDENTITY}»: firmo ad hoc"
     IDENTITY="-"
