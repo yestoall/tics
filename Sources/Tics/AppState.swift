@@ -302,8 +302,8 @@ final class AppState {
             if isDown, let vibration = plan.vibration(for: button) { logitech.vibrate(vibration) }
         case let .dragTick(volume):
             audio.playDragTick(volume: volume)
-        case .scrollTick:
-            audio.playScrollTick()
+        case let .scrollTick(volume):
+            audio.playScrollTick(volume: volume)
         }
     }
 

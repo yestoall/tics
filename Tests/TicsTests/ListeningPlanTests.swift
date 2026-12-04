@@ -35,7 +35,7 @@ import Testing
     #expect(plan.listensToMouse)
     #expect(plan.sounds(.button(.right, isDown: true)))
     #expect(plan.sounds(.dragTick(volume: 1)))
-    #expect(plan.sounds(.scrollTick))
+    #expect(plan.sounds(.scrollTick(volume: 1)))
     #expect(plan.soundsDiverted)
     #expect(!plan.listensToKeyboard)
 }
@@ -44,7 +44,7 @@ import Testing
     var plan = ListeningPlan()
     plan.openSettings = .mouse
     #expect(!plan.sounds(.button(.left, isDown: true), pointerOnSettings: true))
-    #expect(!plan.sounds(.scrollTick, pointerOnSettings: true))
+    #expect(!plan.sounds(.scrollTick(volume: 1), pointerOnSettings: true))
     // Con la ventana cerrada, el puntero no cuenta
     plan.openSettings = nil
     plan.toggles.mouse = true
@@ -55,7 +55,7 @@ import Testing
     var plan = ListeningPlan()
     plan.toggles.scroll = true
     #expect(plan.listensToMouse)
-    #expect(plan.sounds(.scrollTick))
+    #expect(plan.sounds(.scrollTick(volume: 1)))
     #expect(!plan.sounds(.button(.left, isDown: true)))
     #expect(!plan.sounds(.dragTick(volume: 1)))
 }

@@ -128,9 +128,9 @@ final class AudioEngine {
         schedule(buffer, volume: volume)
     }
 
-    func playScrollTick() {
+    func playScrollTick(volume: Float) {
         guard let buffer = sounds.scrollTicks.randomElement() else { return }
-        schedule(buffer)
+        schedule(buffer, volume: volume)
     }
 
     /// Una muestra de un sonido del ratón, en los ajustes: un clic (pulsar y soltar), o unos
@@ -144,7 +144,7 @@ final class AudioEngine {
                 playClick(button, isDown: false)
             case nil:
                 for _ in 0..<5 {
-                    if sound == .drag { playDragTick(volume: 1) } else { playScrollTick() }
+                    if sound == .drag { playDragTick(volume: 1) } else { playScrollTick(volume: 1) }
                     try? await Task.sleep(for: .milliseconds(sound == .drag ? 70 : 45))
                 }
             }

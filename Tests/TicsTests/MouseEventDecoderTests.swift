@@ -78,12 +78,12 @@ private func raw(_ type: CGEventType, x: Double = 0, at time: UInt64 = 0, lines:
 
 @Test func laRuedaSuenaYElTrackpadNo() {
     var decoder = MouseEventDecoder()
-    #expect(decoder.decode(raw(.scrollWheel, lines: 1)) == .scrollTick)
+    #expect(decoder.decode(raw(.scrollWheel, lines: 1)) == .scrollTick(volume: 1))
     #expect(decoder.decode(raw(.scrollWheel, at: 100 * ms, lines: 1, phase: 1)) == nil)
     #expect(decoder.decode(raw(.mouseMoved)) == nil)
 }
 
 @Test func laRuedaDelPulgarSuenaComoLaOtra() {
     var decoder = MouseEventDecoder()
-    #expect(decoder.decode(raw(.scrollWheel, lines: 4, phase: 2, fromOptionsPlus: true)) == .scrollTick)
+    #expect(decoder.decode(raw(.scrollWheel, lines: 4, phase: 2, fromOptionsPlus: true)) == .scrollTick(volume: 1))
 }

@@ -19,8 +19,8 @@ enum MouseEvent: Sendable, Equatable {
     /// Con el botón pulsado, el puntero ha recorrido lo suficiente para otro clic del arrastre.
     /// Despacio suena más flojo: `volume` va de `DragTracker.slowVolume` a 1
     case dragTick(volume: Float)
-    /// La rueda ha avanzado otra muesca
-    case scrollTick
+    /// La rueda ha avanzado otra muesca. Lanzada, se va apagando: `volume` baja de 1 a 0
+    case scrollTick(volume: Float)
 }
 
 /// Decide si lo que pasa con el botón pulsado es un clic o un arrastre, y cuándo toca cada
@@ -140,19 +140,88 @@ struct DragTracker {
 /// muescas sino un flujo de eventos, y deprisa varias líneas en cada uno: por eso el tope. El
 /// trackpad no suena: no tiene muescas, y se le distingue porque sus eventos traen fase o inercia.
 /// La rueda del pulgar de las MX también trae fase, porque Options+ la inyecta como un gesto, pero
-/// esa sí suena: la delata el proceso que crea el evento
+/// esa sí suena: la delata el proceso que crea el evento.
+///
+/// Un giro lanzado se apaga solo. La inercia de Options+ dura hasta 2 s y llega como rueda normal,
+/// sin fase ni inercia; con 12 000–16 000 puntos por giro, la página suele llegar al final con la
+/// inercia a medias, y desde el tap no se ve si la app sigue moviéndose. Así que, al pasar de
+/// `flickSpeed`, los clics bajan de volumen hasta callar en `flickFade`, como una MX en rueda libre,
+/// que no hace ruido de trinquete. Bajar despacio o leyendo (30–40 puntos por muesca, menos de
+/// 1 000 puntos/s) suena entero. Medido con la rueda de Nacho el 2026-12-04
 struct ScrollTracker {
     /// Como mucho un clic cada tanto (ns), como en el arrastre
     static let minTickInterval: UInt64 = 35_000_000
+    /// Tras esto sin eventos (ns), el siguiente empieza otro giro
+    static let burstGap: UInt64 = 150_000_000
+    /// Desde esta velocidad (puntos por segundo) la rueda va lanzada
+    static let flickSpeed = 4_000.0
+    /// Lo que tarda en callar un giro lanzado (ns)
+    static let flickFade: UInt64 = 600_000_000
+    /// Un giro que se apaga vuelve a sonar entero si vuelves a mover la rueda, aunque su inercia
+    /// siga llegando: la inercia solo frena, así que si la velocidad sube a esta proporción de lo más
+    /// bajo a lo que había caído, es un giro nuevo
+    static let relaunchRatio = 1.3
+    /// Lo que la velocidad tiene que caer desde su pico para que empiece a contar el valle. Un giro
+    /// que aún acelera tras pasar `flickSpeed` no es un relanzamiento
+    static let fallRatio = 0.8
+    /// La velocidad se suaviza con lo último que ha avanzado (s), como en el arrastre
+    static let speedSmoothing = 0.1
 
     private var lastTick: UInt64?
+    private var lastEvent: UInt64?
+    private var speed = 0.0
+    /// Cuándo se lanzó el giro que se está apagando
+    private var flickStart: UInt64?
+    /// Lo más deprisa que ha ido desde que se lanzó
+    private var peak = 0.0
+    /// Lo más bajo a lo que ha caído después, una vez empieza a frenar; nil mientras acelera
+    private var valley: Double?
 
-    /// Si con este evento de la rueda toca un clic
-    mutating func scroll(lines: Int64, phase: Int64, momentum: Int64, isOptionsPlus: Bool = false, time: UInt64) -> Bool {
-        guard phase == 0 || isOptionsPlus, momentum == 0, lines > 0 else { return false }
-        if let lastTick, time &- lastTick < Self.minTickInterval { return false }
+    /// Si con este evento de la rueda toca un clic, lo fuerte que suena (de 0 a 1)
+    mutating func scroll(
+        lines: Int64, points: Double = 0, phase: Int64, momentum: Int64, isOptionsPlus: Bool = false, time: UInt64
+    ) -> Float? {
+        guard phase == 0 || isOptionsPlus, momentum == 0 else { return nil }
+        follow(points: points, time: time)
+        guard lines > 0 else { return nil }
+        if let lastTick, time &- lastTick < Self.minTickInterval { return nil }
+        let volume = fade(at: time)
+        guard volume > 0 else { return nil }
         lastTick = time
-        return true
+        return volume
+    }
+
+    /// Lleva la velocidad del giro y apunta cuándo se lanza o se relanza
+    private mutating func follow(points: Double, time: UInt64) {
+        defer { lastEvent = time }
+        guard let lastEvent, time &- lastEvent <= Self.burstGap else {
+            speed = 0
+            flickStart = nil
+            return
+        }
+        let seconds = Double(time &- lastEvent) / 1e9
+        guard seconds > 0 else { return }
+        speed += (points / seconds - speed) * (1 - exp(-seconds / Self.speedSmoothing))
+        if flickStart != nil {
+            guard let valley else {
+                peak = max(peak, speed)
+                if speed < peak * Self.fallRatio { self.valley = speed }
+                return
+            }
+            let lowest = min(valley, speed)
+            self.valley = lowest
+            guard speed >= lowest * Self.relaunchRatio else { return }
+        } else {
+            guard speed >= Self.flickSpeed else { return }
+        }
+        flickStart = time
+        peak = speed
+        valley = nil
+    }
+
+    private func fade(at time: UInt64) -> Float {
+        guard let flickStart else { return 1 }
+        return max(0, 1 - Float(time &- flickStart) / Float(Self.flickFade))
     }
 }
 
@@ -192,11 +261,10 @@ struct MouseEventDecoder {
             }
             return drag.move(to: raw.location, time: raw.timestamp).map { .dragTick(volume: $0) }
         case .scrollWheel:
-            let ticks = scroll.scroll(
-                lines: raw.scrollLines, phase: raw.scrollPhase, momentum: raw.momentumPhase,
-                isOptionsPlus: raw.isFromOptionsPlus, time: raw.timestamp
-            )
-            return ticks ? .scrollTick : nil
+            return scroll.scroll(
+                lines: raw.scrollLines, points: raw.scrollPoints, phase: raw.scrollPhase,
+                momentum: raw.momentumPhase, isOptionsPlus: raw.isFromOptionsPlus, time: raw.timestamp
+            ).map { .scrollTick(volume: $0) }
         case .leftMouseUp, .rightMouseUp, .otherMouseUp:
             let button = Self.button(of: raw.type)
             if button == heldButton {
@@ -318,6 +386,10 @@ struct RawMouseEvent: Sendable {
     var scrollLines: Int64 = 0
     var scrollPhase: Int64 = 0
     var momentumPhase: Int64 = 0
+    /// De la rueda: los puntos que ha avanzado de verdad (en vertical y en horizontal), y si es
+    /// continua (desplazamiento suave o trackpad) en lugar de por muescas
+    var scrollPoints: Double = 0
+    var isContinuous = false
     /// De la rueda: si lo ha inyectado Logi Options+. Lo rellena `MouseMonitor`, que es el que
     /// puede preguntar por el proceso
     var isFromOptionsPlus = false
@@ -340,6 +412,9 @@ private func mouseTapCallback(
                 + abs(event.getIntegerValueField(.scrollWheelEventDeltaAxis2))
             raw.scrollPhase = event.getIntegerValueField(.scrollWheelEventScrollPhase)
             raw.momentumPhase = event.getIntegerValueField(.scrollWheelEventMomentumPhase)
+            raw.scrollPoints = abs(event.getDoubleValueField(.scrollWheelEventPointDeltaAxis1))
+                + abs(event.getDoubleValueField(.scrollWheelEventPointDeltaAxis2))
+            raw.isContinuous = event.getIntegerValueField(.scrollWheelEventIsContinuous) != 0
         }
         let monitor = Unmanaged<MouseMonitor>.fromOpaque(userInfo).takeUnretainedValue()
         MainActor.assumeIsolated { monitor.handle(raw) }

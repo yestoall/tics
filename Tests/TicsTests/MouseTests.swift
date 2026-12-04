@@ -115,14 +115,14 @@ private let ms: UInt64 = 1_000_000
 @Test func unaMuescaDeLaRuedaSuena() {
     var scroll = ScrollTracker()
     let tick = scroll.scroll(lines: 1, phase: 0, momentum: 0, time: 0)
-    #expect(tick)
+    #expect(tick == 1)
 }
 
 @Test func losEventosDeLaRuedaSinLineasNoSuenan() {
     var scroll = ScrollTracker()
     // El desplazamiento suave manda trocitos de pocos puntos sin llegar a una línea
     let tick = scroll.scroll(lines: 0, phase: 0, momentum: 0, time: 0)
-    #expect(!tick)
+    #expect(tick == nil)
 }
 
 @Test func laRuedaLanzadaNoSeVuelveUnaRafaga() {
@@ -130,7 +130,7 @@ private let ms: UInt64 = 1_000_000
     var count = 0
     // 3 líneas cada 10 ms durante 200 ms: como mucho un clic cada 35 ms (a los 0, 40, 80, 120 y 160)
     for step in 0..<20 {
-        if scroll.scroll(lines: 3, phase: 0, momentum: 0, time: UInt64(step) * 10 * ms) { count += 1 }
+        if scroll.scroll(lines: 3, phase: 0, momentum: 0, time: UInt64(step) * 10 * ms) != nil { count += 1 }
     }
     #expect(count == 5)
 }
@@ -140,8 +140,8 @@ private let ms: UInt64 = 1_000_000
     // El trackpad manda sus eventos con fase (empieza, sigue, acaba) o con inercia: no tiene muescas
     let swiping = scroll.scroll(lines: 2, phase: 2, momentum: 0, time: 0)
     let coasting = scroll.scroll(lines: 2, phase: 0, momentum: 2, time: 100 * ms)
-    #expect(!swiping)
-    #expect(!coasting)
+    #expect(swiping == nil)
+    #expect(coasting == nil)
 }
 
 @Test func laRuedaDelPulgarSuenaAunqueTraigaFase() {
@@ -152,10 +152,75 @@ private let ms: UInt64 = 1_000_000
     let creeping = scroll.scroll(lines: 0, phase: 2, momentum: 0, isOptionsPlus: true, time: 17 * ms)
     let advancing = scroll.scroll(lines: 4, phase: 2, momentum: 0, isOptionsPlus: true, time: 34 * ms)
     let ending = scroll.scroll(lines: 4, phase: 4, momentum: 0, isOptionsPlus: true, time: 134 * ms)
-    #expect(!starting)
-    #expect(!creeping)
-    #expect(advancing)
-    #expect(ending)
+    #expect(starting == nil)
+    #expect(creeping == nil)
+    #expect(advancing == 1)
+    #expect(ending == 1)
+}
+
+/// Los volúmenes de los clics de la rueda con un evento cada 10 ms, de `points` puntos y una línea
+/// por cada 10, desde `start` (ms) durante `duration` (ms). Cada clic, con el ms en que suena
+private func spin(
+    _ scroll: inout ScrollTracker, points: Double, from start: UInt64 = 0, for duration: UInt64
+) -> [(at: UInt64, volume: Float)] {
+    stride(from: start, to: start + duration, by: 10).compactMap { at in
+        scroll.scroll(lines: max(Int64(points / 10), 1), points: points, phase: 0, momentum: 0, time: at * ms)
+            .map { (at, $0) }
+    }
+}
+
+@Test func unGiroLanzadoSeApagaSolo() {
+    var scroll = ScrollTracker()
+    // 100 puntos cada 10 ms son 10 000 puntos/s, como un giro fuerte de la MX con Options+
+    let ticks = spin(&scroll, points: 100, for: 2000)
+    #expect(ticks.first?.volume == 1)
+    // Ya va lanzada al poco: de ahí, los clics bajan hasta callar en `flickFade`
+    let volumes = ticks.map(\.volume)
+    #expect(volumes == volumes.sorted(by: >))
+    #expect(ticks.last!.at < 800)
+}
+
+@Test func bajarDespacioSuenaEntero() {
+    var scroll = ScrollTracker()
+    // Una muesca son unos 35 puntos; leyendo, unos 400 puntos/s
+    let ticks = spin(&scroll, points: 4, for: 2000)
+    #expect(ticks.count > 40)
+    #expect(ticks.allSatisfy { $0.volume == 1 })
+}
+
+@Test func unGiroRelanzadoVuelveASonarEntero() {
+    var scroll = ScrollTracker()
+    _ = spin(&scroll, points: 100, for: 1000)
+    // Sin parar del todo, la inercia cae a 1 000 puntos/s y se vuelve a lanzar la rueda
+    #expect(spin(&scroll, points: 10, from: 1000, for: 400).isEmpty)
+    let relaunch = spin(&scroll, points: 120, from: 1400, for: 300)
+    #expect(relaunch.contains { $0.volume > 0.9 })
+}
+
+@Test func unGiroQueAceleraYFrenaNoSeRelanzaSolo() {
+    var scroll = ScrollTracker()
+    // Como los de Options+: acelera 200 ms hasta 15 000 puntos/s y frena poco a poco 1,5 s
+    let shape: [Double] = (0..<20).map { 10 + 7 * Double($0) } + (0..<150).map { 150 * pow(0.98, Double($0)) }
+    let volumes = shape.enumerated().compactMap { step, points in
+        scroll.scroll(lines: Int64(points / 10) + 1, points: points, phase: 0, momentum: 0, time: UInt64(step) * 10 * ms)
+    }
+    #expect(volumes == volumes.sorted(by: >))
+}
+
+@Test func unGiroNuevoSuenaAunqueLaInerciaSigaDeprisa() {
+    var scroll = ScrollTracker()
+    _ = spin(&scroll, points: 100, for: 800)
+    // La inercia frena a 7 000 puntos/s, ya callada, y sin parar se vuelve a girar la rueda
+    #expect(spin(&scroll, points: 70, from: 800, for: 300).isEmpty)
+    let again = spin(&scroll, points: 150, from: 1100, for: 200)
+    #expect(again.contains { $0.volume > 0.9 })
+}
+
+@Test func trasUnaPausaLaRuedaSuenaEntera() {
+    var scroll = ScrollTracker()
+    _ = spin(&scroll, points: 100, for: 1000)
+    let after = scroll.scroll(lines: 1, points: 35, phase: 0, momentum: 0, time: 1300 * ms)
+    #expect(after == 1)
 }
 
 //- Lo que suena -
