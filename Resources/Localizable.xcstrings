@@ -114,22 +114,6 @@
         }
       }
     },
-    "Ahora más bajo por %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quieter now because of %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ahora más bajo por %@"
-          }
-        }
-      }
-    },
     "Al soltar un ajuste suena una muestra. Con esta ventana abierta, el ratón suena con lo que pongas.": {
       "localizations": {
         "en": {
@@ -610,34 +594,66 @@
         }
       }
     },
-    "Marca las apps por las que TICS baja": {
+    "En uso ahora por %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tick the apps that make TICS quieter"
+            "value": "In use now because of %@"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Marca las apps por las que TICS baja"
+            "value": "En uso ahora por %@"
           }
         }
       }
     },
-    "Más bajo con otro audio": {
+    "Marca las apps que cuentan como música": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quieter with Other Audio"
+            "value": "Tick the apps that count as music"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Más bajo con otro audio"
+            "value": "Marca las apps que cuentan como música"
+          }
+        }
+      }
+    },
+    "Otro volumen con música": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Different Volume with Music"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otro volumen con música"
+          }
+        }
+      }
+    },
+    "Volumen con música": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume with Music"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volumen con música"
           }
         }
       }

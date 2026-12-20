@@ -1,13 +1,13 @@
 //· OtherAudioChoice ·
-// Por qué apps baja TICS: solo por las que marques. Tener la salida abierta no es sonar (una app de
-// llamadas puede dejarla abierta en silencio), y bajar por cualquiera daba falsas alarmas. Las apps
-// se reconocen por su nombre, el mismo que enseña el panel
+// Por qué apps cambia TICS de volumen: solo por las que marques. Tener la salida abierta no es sonar (una
+// app de llamadas puede dejarla abierta en silencio), y cambiar por cualquiera daba falsas alarmas.
+// Las apps se reconocen por su nombre, el mismo que enseña el panel
 
 import Foundation
 
 enum OtherAudioChoice {
-    /// De las apps con la salida abierta, las marcadas: por ellas baja TICS
-    static func lowering(playing: [String], chosen: Set<String>) -> [String] {
+    /// De las apps con la salida abierta, las marcadas: por ellas cambia TICS de volumen
+    static func marked(playing: [String], chosen: Set<String>) -> [String] {
         playing.filter(chosen.contains)
     }
 

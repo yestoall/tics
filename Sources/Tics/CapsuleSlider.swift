@@ -10,8 +10,9 @@ import SwiftUI
 struct CapsuleSlider: View {
     @Binding var value: Double
     var range: ClosedRange<Double> = 0...1
-    /// Hasta dónde suena de verdad, si es menos que el valor (TICS más bajo): el relleno llega ahí
-    /// y el tramo hasta el tirador sale tenue. El tirador sigue en el valor elegido
+    /// Hasta dónde suena de verdad, si no es el valor: el relleno llega ahí. Si es menos, el
+    /// tramo hasta el tirador sale tenue; si es más (el volumen con música), el relleno pasa del
+    /// tirador. El tirador sigue en el valor elegido
     var sounding: Double? = nil
     var released: () -> Void = {}
 
@@ -29,7 +30,7 @@ struct CapsuleSlider: View {
         GeometryReader { geometry in
             let usable = max(geometry.size.width - Self.knobWidth, 1)
             let knobX = usable * (value - range.lowerBound) / span
-            let soundingX = usable * (min(sounding ?? value, value) - range.lowerBound) / span
+            let soundingX = usable * (min(sounding ?? value, range.upperBound) - range.lowerBound) / span
             let fill = isEnabled ? Color.accentColor : Color.primary.opacity(0.25)
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.primary.opacity(0.12))

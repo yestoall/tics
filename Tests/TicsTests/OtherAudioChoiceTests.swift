@@ -1,16 +1,16 @@
 //· OtherAudioChoiceTests ·
-// Más bajo con otro audio: TICS baja solo por las apps marcadas, y el panel enseña cuáles marcar
+// Con otro audio: TICS cambia de volumen solo por las apps marcadas, y el panel enseña cuáles marcar
 
 import Testing
 @testable import Tics
 
-@Test func bajaSoloPorLasAppsMarcadas() {
-    #expect(OtherAudioChoice.lowering(playing: ["Dia", "Música"], chosen: ["Música"]) == ["Música"])
-    #expect(OtherAudioChoice.lowering(playing: ["Dia", "FaceTime"], chosen: ["Música"]).isEmpty)
+@Test func cuentanSoloLasAppsMarcadas() {
+    #expect(OtherAudioChoice.marked(playing: ["Dia", "Música"], chosen: ["Música"]) == ["Música"])
+    #expect(OtherAudioChoice.marked(playing: ["Dia", "FaceTime"], chosen: ["Música"]).isEmpty)
 }
 
-@Test func sinNingunaMarcadaNoBaja() {
-    #expect(OtherAudioChoice.lowering(playing: ["Música"], chosen: []).isEmpty)
+@Test func sinNingunaMarcadaNoCuentaNinguna() {
+    #expect(OtherAudioChoice.marked(playing: ["Música"], chosen: []).isEmpty)
 }
 
 @Test func elPanelEnseñaLasMarcadasYLasQueSuenanSinMarcar() {

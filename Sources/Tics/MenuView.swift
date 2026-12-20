@@ -29,17 +29,16 @@ struct MenuView: View {
                 VStack(spacing: 12) {
                     PackMenu(state: state)
                     // Callar y bajar, delante de la barra. Se apagan volviendo a pulsarlos, y no se
-                    // desactivan con la barra: si no, callada ya no se podría quitar. «Más bajo» se
-                    // enciende también al bajar por otro audio: apagado, nunca suena más bajo
+                    // desactivan con la barra: si no, callada ya no se podría quitar
                     HStack(spacing: 8) {
                         VolumeButton(icon: "speaker.slash.fill", label: "Callar TICS", isOn: state.isMuted) {
                             state.isMuted.toggle()
                         }
                         VolumeButton(icon: "speaker.minus.fill", label: "Más bajo", isOn: state.isLowered) {
-                            state.toggleLowered()
+                            state.isLowered.toggle()
                         }
                         // El tirador es el volumen elegido; el relleno y las ondas, lo que suena,
-                        // que más bajo es menos. Cambian con el mismo fundido que el sonido
+                        // que con música puede ser menos o más. Cambian con el mismo fundido que el sonido
                         CapsuleSlider(value: $state.volume, sounding: state.soundingVolume)
                             .padding(.leading, 2)
                             .disabled(!state.isSounding)
@@ -48,9 +47,9 @@ struct MenuView: View {
                             .opacity(state.isSounding ? 1 : 0.4)
                     }
                     .font(.title3)
-                    .animation(.easeInOut(duration: 0.3), value: state.isLowered)
-                    if state.canLowerWithOtherAudio {
-                        LowerWithOtherAudio(state: state)
+                    .animation(.easeInOut(duration: 0.3), value: [state.isLowered, state.isMusicVolumeInUse])
+                    if state.canUseMusicVolume {
+                        MusicVolumeSetting(state: state)
                     }
                 }
             }
@@ -560,38 +559,53 @@ private struct BluetoothNotice: View {
     }
 }
 
-//- Más bajo con otro audio -
+//- Volumen con música -
 
-/// El interruptor, debajo del volumen; debajo de él, las apps por las que baja, y mientras está más
-/// bajo, por cuáles: así se ve de dónde sale una falsa alarma
-private struct LowerWithOtherAudio: View {
+/// El interruptor, debajo del volumen; debajo, la barra con el volumen que tiene TICS mientras suena
+/// una app marcada, las apps y, mientras se usa, por cuáles: así se ve de dónde sale una falsa alarma
+private struct MusicVolumeSetting: View {
     @Bindable var state: AppState
 
     /// «Dia», «Dia y Música»…, en el idioma de la app
-    private var apps: String { state.loweredBy.formatted(.list(type: .and)) }
+    private var apps: String { state.otherAudioApps.formatted(.list(type: .and)) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Más bajo con otro audio").font(.title3)
+                Text("Otro volumen con música").font(.title3)
                 Spacer()
-                Toggle("Más bajo con otro audio", isOn: $state.lowersWithOtherAudio)
+                Toggle("Otro volumen con música", isOn: $state.usesMusicVolume)
                     .labelsHidden()
                     .toggleStyle(.switch)
             }
-            if state.lowersWithOtherAudio {
+            if state.usesMusicVolume {
+                HStack(spacing: 8) {
+                    Image(systemName: "music.note")
+                        .frame(width: 32)
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    // Como la de siempre: si con el botón «Más bajo» suena menos, el relleno baja
+                    CapsuleSlider(
+                        value: $state.musicVolume,
+                        sounding: state.isMusicVolumeInUse ? state.soundingVolume : nil
+                    )
+                    .disabled(!state.isSounding)
+                    .accessibilityLabel(Text("Volumen con música"))
+                }
+                .font(.title3)
+                .animation(.easeInOut(duration: 0.3), value: state.isLowered)
                 AudioAppChoices(state: state)
-            }
-            if state.isLoweredByOtherAudio {
-                Text("Ahora más bajo por \(apps)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                if state.isMusicVolumeInUse {
+                    Text("En uso ahora por \(apps)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
     }
 }
 
-/// Las apps por las que baja, con su casilla: las marcadas y las que suenan ahora. Una app se
+/// Las apps que cuentan como música, con su casilla: las marcadas y las que suenan ahora. Una app se
 /// marca mientras suena, y mientras no hay ninguna marcada, una línea cuenta cómo se hace
 private struct AudioAppChoices: View {
     @Bindable var state: AppState
@@ -601,7 +615,7 @@ private struct AudioAppChoices: View {
         ForEach(choices, id: \.self) { app in
             Toggle(isOn: Binding(
                 get: { state.chosenAudioApps.contains(app) },
-                set: { state.setLowers(for: app, $0) }
+                set: { state.setChosen(app, $0) }
             )) {
                 Text(verbatim: app)
             }
@@ -612,7 +626,7 @@ private struct AudioAppChoices: View {
                 if choices.isEmpty {
                     Text("Pon a sonar una app y márcala aquí")
                 } else {
-                    Text("Marca las apps por las que TICS baja")
+                    Text("Marca las apps que cuentan como música")
                 }
             }
             .font(.caption)

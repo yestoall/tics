@@ -27,42 +27,36 @@ final class AudioEngine {
     private var configurationObserver: (any NSObjectProtocol)?
     private let log = Logger(subsystem: "com.yestoall.tics", category: "AudioEngine")
 
-    /// El volumen elegido. Lo que suena es eso por `duckLevel`
-    var volume: Float = 1 {
-        didSet { applyVolume() }
+    //- Volumen -
+
+    private var volume: Float = 1 {
+        didSet { engine.mainMixerNode.outputVolume = volume }
     }
-
-    //- Más bajo con otro audio -
-
-    /// La parte del volumen que queda mientras suena otra app
-    static let duckedLevel: Float = 0.4
-    /// 1 normalmente; baja hasta `duckedLevel` con otro audio y vuelve, con un fundido
-    private var duckLevel: Float = 1
     /// Hacia dónde va el fundido: la misma orden dos veces seguidas no lo vuelve a empezar
-    private var duckTarget: Float = 1
-    private var duckFade: Task<Void, Never>?
+    private var targetVolume: Float = 1
+    private var volumeFade: Task<Void, Never>?
 
-    /// Baja o vuelve a su volumen en unos 300 ms: de golpe se notaría el salto
-    func duck(_ isDucked: Bool) {
-        let target = isDucked ? Self.duckedLevel : 1
-        guard target != duckTarget else { return }
-        duckTarget = target
-        log.info("\(isDucked ? "Más bajo" : "Vuelve a su volumen", privacy: .public)")
-        duckFade?.cancel()
-        let start = duckLevel
-        duckFade = Task { [weak self] in
+    /// Al mover una barra, al momento. Al cambiar solo (empieza la música, el botón «Más bajo»), con un
+    /// fundido de unos 300 ms: de golpe se notaría el salto
+    func setVolume(_ newVolume: Double, fades: Bool) {
+        let target = Float(newVolume)
+        guard target != targetVolume else { return }
+        targetVolume = target
+        volumeFade?.cancel()
+        guard fades else {
+            volume = target
+            return
+        }
+        let start = volume
+        log.info("Volumen: de \(Int(start * 100), privacy: .public) a \(Int(target * 100), privacy: .public) %")
+        volumeFade = Task { [weak self] in
             let steps = 20
             for step in 1...steps {
                 try? await Task.sleep(for: .milliseconds(15))
                 guard !Task.isCancelled, let self else { return }
-                duckLevel = start + (target - start) * Float(step) / Float(steps)
-                applyVolume()
+                volume = start + (target - start) * Float(step) / Float(steps)
             }
         }
-    }
-
-    private func applyVolume() {
-        engine.mainMixerNode.outputVolume = volume * duckLevel
     }
 
     init() {

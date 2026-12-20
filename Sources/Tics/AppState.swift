@@ -82,23 +82,44 @@ final class AppState {
     /// La versión de GitHub, si es más nueva que la instalada: el panel la avisa y el icono lleva un punto
     private(set) var newVersion: AppVersion?
 
-    /// Si TICS baja mientras otra app tiene abierta la salida de audio (música, un vídeo…)
-    var lowersWithOtherAudio: Bool {
+    /// Si TICS tiene otro volumen mientras una app marcada tiene abierta la salida de audio
+    var usesMusicVolume: Bool {
         didSet {
-            defaults.set(lowersWithOtherAudio, forKey: Keys.lowersWithOtherAudio)
+            // La primera vez no hay ninguno elegido: sale al doble del de siempre
+            if usesMusicVolume, !hasMusicVolume {
+                hasMusicVolume = true
+                musicVolume = MusicVolume.first(volume: volume)
+            }
+            saveMusicVolume()
             updateOtherAudio()
+            updateVolume(fades: true)
         }
     }
 
-    /// Las apps por las que TICS suena más bajo ahora: el panel las nombra, para ver de dónde sale
-    /// una falsa alarma (una app que deja la salida abierta en silencio)
-    private(set) var loweredBy: [String] = []
+    /// El volumen con música, el de su barra
+    var musicVolume: Double {
+        didSet {
+            saveMusicVolume()
+            updateVolume(fades: false)
+        }
+    }
+    /// Si ya se ha elegido alguna vez un volumen con música
+    private var hasMusicVolume: Bool
 
-    /// Las apps por las que TICS baja, marcadas en el panel. Sin ninguna, no baja (`OtherAudioChoice`)
+    private func saveMusicVolume() {
+        MusicVolume(isOn: usesMusicVolume, value: hasMusicVolume ? musicVolume : nil).save(in: defaults)
+    }
+
+    /// Las apps marcadas que suenan ahora, por las que TICS cambia de volumen: el panel las nombra,
+    /// para ver de dónde sale una falsa alarma (una app que deja la salida abierta en silencio)
+    private(set) var otherAudioApps: [String] = []
+
+    /// Las apps que cuentan como música, marcadas en el panel. Sin ninguna, el volumen no cambia
+    /// (`OtherAudioChoice`)
     private(set) var chosenAudioApps: Set<String> {
         didSet {
             defaults.set(chosenAudioApps.sorted(), forKey: Keys.chosenAudioApps)
-            otherAudioDidChange(OtherAudioChoice.lowering(playing: playingApps, chosen: chosenAudioApps))
+            otherAudioDidChange(OtherAudioChoice.marked(playing: playingApps, chosen: chosenAudioApps))
         }
     }
 
@@ -108,41 +129,28 @@ final class AppState {
     /// Las apps que salen en el panel para marcar
     var audioAppChoices: [String] { OtherAudioChoice.list(playing: playingApps, chosen: chosenAudioApps) }
 
-    func setLowers(for app: String, _ lowers: Bool) {
-        if lowers { chosenAudioApps.insert(app) } else { chosenAudioApps.remove(app) }
+    func setChosen(_ app: String, _ isChosen: Bool) {
+        if isChosen { chosenAudioApps.insert(app) } else { chosenAudioApps.remove(app) }
     }
 
-    /// Más bajo a mano, con el botón del panel: lo mismo que con otro audio, hasta volver a pulsarlo.
-    /// No se guarda: al reabrir TICS, vuelve a su volumen
-    private var isManuallyLowered = false {
-        didSet { updateDuck() }
+    /// Más bajo a mano, con el botón del panel, hasta volver a pulsarlo. No se guarda: al reabrir
+    /// TICS, vuelve a su volumen
+    var isLowered = false {
+        didSet { updateVolume(fades: true) }
     }
 
-    /// El botón apagado mientras bajaba por otro audio: a su volumen hasta que ese audio pare
-    private var ignoresOtherAudio = false {
-        didSet { updateDuck() }
+    /// Si ahora suena con el volumen de la música y no con el de siempre
+    var isMusicVolumeInUse: Bool { usesMusicVolume && !otherAudioApps.isEmpty }
+
+    /// Lo que suena de verdad: el volumen de siempre o el de la música, y menos si está más bajo. Las
+    /// barras del panel pintan su relleno hasta aquí
+    var soundingVolume: Double {
+        MusicVolume.sounding(volume: volume, music: isMusicVolumeInUse ? musicVolume : nil, isLowered: isLowered)
     }
 
-    /// Si baja ahora por otro audio, y el panel dice por qué apps
-    var isLoweredByOtherAudio: Bool { !loweredBy.isEmpty && !ignoresOtherAudio }
-
-    /// Si suena más bajo ahora, a mano o por otro audio. El botón «Más bajo» se enciende con los dos
-    var isLowered: Bool { isManuallyLowered || isLoweredByOtherAudio }
-
-    /// El botón «Más bajo»: apagarlo vuelve al volumen elegido aunque siga el otro audio
-    func toggleLowered() {
-        if isLowered {
-            isManuallyLowered = false
-            ignoresOtherAudio = !loweredBy.isEmpty
-        } else {
-            ignoresOtherAudio = false
-            isManuallyLowered = true
-        }
+    private func updateVolume(fades: Bool) {
+        audio.setVolume(soundingVolume, fades: fades)
     }
-
-    /// Lo que suena de verdad: el volumen elegido, o su parte si está más bajo. La barra del panel
-    /// pinta su relleno hasta aquí
-    var soundingVolume: Double { isLowered ? volume * Double(AudioEngine.duckedLevel) : volume }
 
     /// Callada entera con el botón del panel, sin cerrar la app ni apagar las fichas. No se guarda
     var isMuted = false {
@@ -177,7 +185,7 @@ final class AppState {
     var volume: Double {
         didSet {
             defaults.set(volume, forKey: Keys.volume)
-            audio.volume = Float(volume)
+            updateVolume(fades: false)
         }
     }
 
@@ -189,10 +197,10 @@ final class AppState {
     @ObservationIgnored private let logitech = LogitechMonitor()
     @ObservationIgnored private let updates = UpdateChecker()
     @ObservationIgnored private let otherAudio = OtherAudioMonitor()
-    /// La espera antes de bajar por otro audio (ver `otherAudioDidChange`)
-    @ObservationIgnored private var lowerWait: Task<Void, Never>?
-    /// Por qué apps bajará al acabar la espera: la última lista que llegó mientras tanto
-    @ObservationIgnored private var pendingLoweredBy: [String] = []
+    /// La espera antes de cambiar de volumen por otro audio (ver `otherAudioDidChange`)
+    @ObservationIgnored private var otherAudioWait: Task<Void, Never>?
+    /// Por qué apps cambiará al acabar la espera: la última lista que llegó mientras tanto
+    @ObservationIgnored private var pendingOtherAudioApps: [String] = []
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private let keyboardSettingsWindow = KeyboardSettingsWindow()
@@ -215,7 +223,6 @@ final class AppState {
         static let pack = "selectedPackID"
         static let menuBarIcon = "menuBarIcon"
         static let checksForUpdates = "checksForUpdates"
-        static let lowersWithOtherAudio = "lowersWithOtherAudio"
         static let chosenAudioApps = "chosenAudioApps"
         /// La receta de «Mis tics» y su id de pack, de cuando había configurador
         static let myTicsRecipe = "myTicsRecipe"
@@ -234,7 +241,7 @@ final class AppState {
         )
         defaults.register(defaults: [
             Keys.enabled: true, Keys.mouseEnabled: true, Keys.scrollEnabled: true, Keys.volume: 0.65,
-            Keys.pack: Self.defaultPackID, Keys.checksForUpdates: true, Keys.lowersWithOtherAudio: true,
+            Keys.pack: Self.defaultPackID, Keys.checksForUpdates: true,
         ])
         isEnabled = defaults.bool(forKey: Keys.enabled)
         isMouseEnabled = defaults.bool(forKey: Keys.mouseEnabled)
@@ -245,11 +252,18 @@ final class AppState {
         menuBarIcon = defaults.string(forKey: Keys.menuBarIcon).flatMap(MenuBarIcon.init) ?? .waveform
         launchAtLogin = SMAppService.mainApp.status == .enabled
         checksForUpdates = defaults.bool(forKey: Keys.checksForUpdates)
-        lowersWithOtherAudio = defaults.bool(forKey: Keys.lowersWithOtherAudio)
-        chosenAudioApps = Set(defaults.stringArray(forKey: Keys.chosenAudioApps) ?? [])
+        let chosenAudioApps = Set(defaults.stringArray(forKey: Keys.chosenAudioApps) ?? [])
+        self.chosenAudioApps = chosenAudioApps
+        let savedVolume = defaults.double(forKey: Keys.volume)
+        let music = MusicVolume.saved(in: defaults, volume: savedVolume, hasChosenApps: !chosenAudioApps.isEmpty)
+        // Se guarda ya: el de quien viene de antes sale del volumen de siempre, que puede cambiar
+        music.save(in: defaults)
+        usesMusicVolume = music.isOn
+        musicVolume = music.value ?? MusicVolume.first(volume: savedVolume)
+        hasMusicVolume = music.value != nil
 
         self.packs = packs
-        audio.volume = Float(volume)
+        audio.setVolume(volume, fades: false)
         audio.mouseSettings = mouseSettingsEditor.settings
         loadSelectedPack()
         audio.useKeyboardSettings(keyboardSettingsEditor.settings, packs: packs)
@@ -521,13 +535,13 @@ final class AppState {
         NSWorkspace.shared.open(UpdateChecker.downloadURL)
     }
 
-    //- Más bajo con otro audio -
+    //- Volumen con música -
 
-    /// Si este Mac puede saber qué apps tienen la salida abierta (macOS 14.2): si no, no sale el interruptor
-    var canLowerWithOtherAudio: Bool { OtherAudioMonitor.isAvailable }
+    /// Si este Mac puede saber qué apps tienen la salida abierta (macOS 14.2): si no, no sale el ajuste
+    var canUseMusicVolume: Bool { OtherAudioMonitor.isAvailable }
 
     private func updateOtherAudio() {
-        if lowersWithOtherAudio {
+        if usesMusicVolume {
             otherAudio.start()
         } else {
             otherAudio.stop()
@@ -535,49 +549,43 @@ final class AppState {
         }
     }
 
-    /// Lo que cuenta el monitor: todas las apps con la salida abierta. Baja solo por las marcadas
+    /// Lo que cuenta el monitor: todas las apps con la salida abierta. Cuentan solo las marcadas
     private func playingAppsDidChange(_ apps: [String]) {
         playingApps = apps
-        otherAudioDidChange(OtherAudioChoice.lowering(playing: apps, chosen: chosenAudioApps))
+        otherAudioDidChange(OtherAudioChoice.marked(playing: apps, chosen: chosenAudioApps))
     }
 
-    /// Lo que tiene que durar otro audio para que TICS baje: un aviso (afplay, un mensaje) dura
-    /// un segundo o dos, y bajar por él se notaba como un bache
-    static let lowerDelay: Duration = .seconds(2)
+    /// Lo que tiene que durar otro audio para que TICS cambie de volumen: un aviso (afplay, un
+    /// mensaje) dura un segundo o dos, y cambiar por él se notaba como un bache
+    static let otherAudioDelay: Duration = .seconds(2)
 
-    /// Baja cuando otra app lleva `lowerDelay` con la salida abierta y vuelve en cuanto la cierran
-    /// todas. Al volver no espera: Dia, por ejemplo, ya la deja abierta unos 20 s tras pausar, y eso
+    /// Cambia de volumen cuando otra app lleva `otherAudioDelay` con la salida abierta y vuelve en
+    /// cuanto la cierran todas. Al volver no espera: Dia, por ejemplo, ya la deja abierta unos 20 s tras pausar, y eso
     /// cubre los huecos entre canción y canción
     private func otherAudioDidChange(_ apps: [String]) {
-        // Esperando ya para bajar, y sigue sonando alguna: la espera sigue sin volver a empezar.
+        // Esperando ya, y sigue sonando alguna: la espera sigue sin volver a empezar.
         // macOS avisa a ráfagas (cualquier proceso que abra o cierre el audio, un simulador con su
         // app), a veces con menos de 2 s entre aviso y aviso, y empezar de cero con cada uno
-        // podía dejar a TICS sin bajar nunca
-        if lowerWait != nil, !apps.isEmpty {
-            pendingLoweredBy = apps
+        // podía dejar a TICS sin cambiar nunca
+        if otherAudioWait != nil, !apps.isEmpty {
+            pendingOtherAudioApps = apps
             return
         }
-        lowerWait?.cancel()
-        lowerWait = nil
-        // Ya más bajo, o volviendo: al momento. Lo que cambia es solo empezar a bajar
-        guard loweredBy.isEmpty, !apps.isEmpty else {
-            loweredBy = apps
-            // Parado el otro audio, el botón apagado ya no lo ignora: con el siguiente, vuelve a bajar
-            if apps.isEmpty { ignoresOtherAudio = false }
-            updateDuck()
+        otherAudioWait?.cancel()
+        otherAudioWait = nil
+        // Ya con el volumen de la música, o volviendo: al momento. Solo se espera para empezar
+        guard otherAudioApps.isEmpty, !apps.isEmpty else {
+            otherAudioApps = apps
+            updateVolume(fades: true)
             return
         }
-        pendingLoweredBy = apps
-        lowerWait = Task { [weak self] in
-            try? await Task.sleep(for: Self.lowerDelay)
+        pendingOtherAudioApps = apps
+        otherAudioWait = Task { [weak self] in
+            try? await Task.sleep(for: Self.otherAudioDelay)
             guard !Task.isCancelled, let self else { return }
-            lowerWait = nil
-            loweredBy = pendingLoweredBy
-            updateDuck()
+            otherAudioWait = nil
+            otherAudioApps = pendingOtherAudioApps
+            updateVolume(fades: true)
         }
-    }
-
-    private func updateDuck() {
-        audio.duck(isLowered)
     }
 }
