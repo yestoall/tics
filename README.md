@@ -58,9 +58,10 @@ choose.
   Logitech tile and it makes a sound too. Works with the mouse connected over Bluetooth. With an
   MX Master 4, each button can also vibrate when you press it, with the effect you pick in Mouse
   Settings.
-- **Quieter with other audio**: while music, a video or a call is playing, TICS drops to 40% of
-  your volume, and comes back a few seconds after it stops. You can also make it quieter or silence
-  it from the volume row, without quitting it.
+- **Quieter with other audio**: pick the apps, like your music player, and TICS drops to 40% of
+  your volume while they play. It comes back a few seconds after they stop. To pick an app, play
+  something in it and tick it in the panel. You can also make TICS quieter or silence it from the
+  volume row, without quitting it.
 - **English and Spanish**: TICS follows your Mac's language.
 
 ## Privacy

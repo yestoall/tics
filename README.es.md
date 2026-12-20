@@ -56,9 +56,10 @@ que elijas.
 - **Ratones Logitech**: si Logi Options+ se queda algún botón (atrás, adelante, gestos…), enciende
   la ficha «Logitech» y suena también. Con el ratón conectado por Bluetooth. Con un MX Master 4,
   además, cada botón puede vibrar al pulsarlo, con el efecto que elijas en los ajustes del ratón.
-- **Más bajo con otro audio**: mientras suena música, un vídeo o una llamada, TICS baja al 40 % de
-  tu volumen y vuelve unos segundos después de que pare. También puedes bajarlo o callarlo a mano
-  desde la fila del volumen, sin cerrarlo.
+- **Más bajo con otro audio**: elige las apps, como la de la música, y TICS baja al 40 % de tu
+  volumen mientras suenan. Vuelve unos segundos después de que paren. Para elegir una, ponla a
+  sonar y márcala en el panel. También puedes bajarlo o callarlo a mano desde la fila del volumen,
+  sin cerrarlo.
 - **En español y en inglés**: TICS sale en el idioma de tu Mac.
 
 ## Privacidad
