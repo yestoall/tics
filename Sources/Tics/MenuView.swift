@@ -562,8 +562,8 @@ private struct BluetoothNotice: View {
 
 //- Más bajo con otro audio -
 
-/// El interruptor, debajo del volumen, y mientras está más bajo, por qué apps: así se ve de dónde
-/// sale una falsa alarma
+/// El interruptor, debajo del volumen; debajo de él, las apps por las que baja, y mientras está más
+/// bajo, por cuáles: así se ve de dónde sale una falsa alarma
 private struct LowerWithOtherAudio: View {
     @Bindable var state: AppState
 
@@ -579,11 +579,44 @@ private struct LowerWithOtherAudio: View {
                     .labelsHidden()
                     .toggleStyle(.switch)
             }
+            if state.lowersWithOtherAudio {
+                AudioAppChoices(state: state)
+            }
             if state.isLoweredByOtherAudio {
                 Text("Ahora más bajo por \(apps)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+        }
+    }
+}
+
+/// Las apps por las que baja, con su casilla: las marcadas y las que suenan ahora. Una app se
+/// marca mientras suena, y mientras no hay ninguna marcada, una línea cuenta cómo se hace
+private struct AudioAppChoices: View {
+    @Bindable var state: AppState
+
+    var body: some View {
+        let choices = state.audioAppChoices
+        ForEach(choices, id: \.self) { app in
+            Toggle(isOn: Binding(
+                get: { state.chosenAudioApps.contains(app) },
+                set: { state.setLowers(for: app, $0) }
+            )) {
+                Text(verbatim: app)
+            }
+            .toggleStyle(.checkbox)
+        }
+        if state.chosenAudioApps.isEmpty {
+            Group {
+                if choices.isEmpty {
+                    Text("Pon a sonar una app y márcala aquí")
+                } else {
+                    Text("Marca las apps por las que TICS baja")
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
     }
 }

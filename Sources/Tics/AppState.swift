@@ -94,6 +94,24 @@ final class AppState {
     /// una falsa alarma (una app que deja la salida abierta en silencio)
     private(set) var loweredBy: [String] = []
 
+    /// Las apps por las que TICS baja, marcadas en el panel. Sin ninguna, no baja (`OtherAudioChoice`)
+    private(set) var chosenAudioApps: Set<String> {
+        didSet {
+            defaults.set(chosenAudioApps.sorted(), forKey: Keys.chosenAudioApps)
+            otherAudioDidChange(OtherAudioChoice.lowering(playing: playingApps, chosen: chosenAudioApps))
+        }
+    }
+
+    /// Las apps que tienen ahora la salida abierta, marcadas o no: el panel las ofrece para marcar
+    private(set) var playingApps: [String] = []
+
+    /// Las apps que salen en el panel para marcar
+    var audioAppChoices: [String] { OtherAudioChoice.list(playing: playingApps, chosen: chosenAudioApps) }
+
+    func setLowers(for app: String, _ lowers: Bool) {
+        if lowers { chosenAudioApps.insert(app) } else { chosenAudioApps.remove(app) }
+    }
+
     /// Más bajo a mano, con el botón del panel: lo mismo que con otro audio, hasta volver a pulsarlo.
     /// No se guarda: al reabrir TICS, vuelve a su volumen
     private var isManuallyLowered = false {
@@ -198,6 +216,7 @@ final class AppState {
         static let menuBarIcon = "menuBarIcon"
         static let checksForUpdates = "checksForUpdates"
         static let lowersWithOtherAudio = "lowersWithOtherAudio"
+        static let chosenAudioApps = "chosenAudioApps"
         /// La receta de «Mis tics» y su id de pack, de cuando había configurador
         static let myTicsRecipe = "myTicsRecipe"
         static let myTicsPackID = "my-tics"
@@ -227,6 +246,7 @@ final class AppState {
         launchAtLogin = SMAppService.mainApp.status == .enabled
         checksForUpdates = defaults.bool(forKey: Keys.checksForUpdates)
         lowersWithOtherAudio = defaults.bool(forKey: Keys.lowersWithOtherAudio)
+        chosenAudioApps = Set(defaults.stringArray(forKey: Keys.chosenAudioApps) ?? [])
 
         self.packs = packs
         audio.volume = Float(volume)
@@ -240,7 +260,7 @@ final class AppState {
         askPermissionAtLaunch()
         updates.onResult = { [weak self] in self?.newVersion = $0 }
         updateChecks()
-        otherAudio.onChange = { [weak self] in self?.otherAudioDidChange($0) }
+        otherAudio.onChange = { [weak self] in self?.playingAppsDidChange($0) }
         updateOtherAudio()
 
         // Cada 2 s: mira si ya hay permiso, si los taps siguen vivos y si hay un ratón Logitech
@@ -511,8 +531,14 @@ final class AppState {
             otherAudio.start()
         } else {
             otherAudio.stop()
-            otherAudioDidChange([])
+            playingAppsDidChange([])
         }
+    }
+
+    /// Lo que cuenta el monitor: todas las apps con la salida abierta. Baja solo por las marcadas
+    private func playingAppsDidChange(_ apps: [String]) {
+        playingApps = apps
+        otherAudioDidChange(OtherAudioChoice.lowering(playing: apps, chosen: chosenAudioApps))
     }
 
     /// Lo que tiene que durar otro audio para que TICS baje: un aviso (afplay, un mensaje) dura

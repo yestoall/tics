@@ -338,6 +338,22 @@
         }
       }
     },
+    "Pon a sonar una app y márcala aquí": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play something in an app and tick it here"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pon a sonar una app y márcala aquí"
+          }
+        }
+      }
+    },
     "con": {
       "localizations": {
         "en": {
@@ -590,6 +606,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Más bajo"
+          }
+        }
+      }
+    },
+    "Marca las apps por las que TICS baja": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tick the apps that make TICS quieter"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marca las apps por las que TICS baja"
           }
         }
       }
