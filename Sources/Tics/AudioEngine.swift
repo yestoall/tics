@@ -96,7 +96,38 @@ final class AudioEngine {
         let sampleRate = engine.outputNode.outputFormat(forBus: 0).sampleRate
         log.info("Cambió la salida de audio (\(sampleRate, privacy: .public) Hz); rearranco el motor")
         for player in players { player.stop() }
-        startIfNeeded()
+        // Con la salida soltada no se vuelve a abrir: ya lo hará el siguiente sonido
+        if silenceWait != nil { startIfNeeded() }
+    }
+
+    //- Soltar la salida sin sonidos -
+
+    /// Con el motor en marcha, macOS no deja que el Mac se duerma solo, aunque no suene nada. Tras
+    /// este rato sin sonidos se para, y el siguiente lo arranca: ese suena entre 10 y 115 ms más
+    /// tarde, según los altavoces, así que el rato es largo para que pase poco
+    static let silenceDelay: Duration = .seconds(5 * 60)
+    private var lastSound = ContinuousClock.now
+    /// La espera en marcha, una para todos los sonidos. Sin ella, la salida está soltada
+    private var silenceWait: Task<Void, Never>?
+
+    private func soundDidStart() {
+        lastSound = .now
+        guard silenceWait == nil else { return }
+        silenceWait = Task { [weak self] in
+            // Si ha sonado algo mientras esperaba, espera lo que falte desde ese sonido
+            while let deadline = self?.lastSound.advanced(by: Self.silenceDelay), ContinuousClock.now < deadline {
+                try? await Task.sleep(until: deadline, tolerance: .seconds(5), clock: .continuous)
+            }
+            self?.releaseOutput()
+        }
+    }
+
+    private func releaseOutput() {
+        silenceWait = nil
+        engine.stop()
+        // Como al cambiar de salida: sin pararlos, se quedan diciendo que suenan y TICS vuelve muda
+        for player in players { player.stop() }
+        log.info("Sin sonidos un rato: suelto la salida de audio")
     }
 
     func load(_ soundPack: SoundPack) throws {
@@ -165,6 +196,7 @@ final class AudioEngine {
         player.volume = volume
         player.scheduleBuffer(buffer, at: nil, options: .interrupts)
         if !player.isPlaying { player.play() }
+        soundDidStart()
         return true
     }
 
