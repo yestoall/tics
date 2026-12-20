@@ -38,12 +38,16 @@ final class AudioEngine {
     static let duckedLevel: Float = 0.4
     /// 1 normalmente; baja hasta `duckedLevel` con otro audio y vuelve, con un fundido
     private var duckLevel: Float = 1
+    /// Hacia dónde va el fundido: la misma orden dos veces seguidas no lo vuelve a empezar
+    private var duckTarget: Float = 1
     private var duckFade: Task<Void, Never>?
 
     /// Baja o vuelve a su volumen en unos 300 ms: de golpe se notaría el salto
     func duck(_ isDucked: Bool) {
         let target = isDucked ? Self.duckedLevel : 1
-        guard target != duckLevel else { return }
+        guard target != duckTarget else { return }
+        duckTarget = target
+        log.info("\(isDucked ? "Más bajo" : "Vuelve a su volumen", privacy: .public)")
         duckFade?.cancel()
         let start = duckLevel
         duckFade = Task { [weak self] in

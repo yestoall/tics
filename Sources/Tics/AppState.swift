@@ -173,6 +173,8 @@ final class AppState {
     @ObservationIgnored private let otherAudio = OtherAudioMonitor()
     /// La espera antes de bajar por otro audio (ver `otherAudioDidChange`)
     @ObservationIgnored private var lowerWait: Task<Void, Never>?
+    /// Por qué apps bajará al acabar la espera: la última lista que llegó mientras tanto
+    @ObservationIgnored private var pendingLoweredBy: [String] = []
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private let keyboardSettingsWindow = KeyboardSettingsWindow()
@@ -521,6 +523,14 @@ final class AppState {
     /// todas. Al volver no espera: Dia, por ejemplo, ya la deja abierta unos 20 s tras pausar, y eso
     /// cubre los huecos entre canción y canción
     private func otherAudioDidChange(_ apps: [String]) {
+        // Esperando ya para bajar, y sigue sonando alguna: la espera sigue sin volver a empezar.
+        // macOS avisa a ráfagas (cualquier proceso que abra o cierre el audio, un simulador con su
+        // app), a veces con menos de 2 s entre aviso y aviso, y empezar de cero con cada uno
+        // podía dejar a TICS sin bajar nunca
+        if lowerWait != nil, !apps.isEmpty {
+            pendingLoweredBy = apps
+            return
+        }
         lowerWait?.cancel()
         lowerWait = nil
         // Ya más bajo, o volviendo: al momento. Lo que cambia es solo empezar a bajar
@@ -531,10 +541,12 @@ final class AppState {
             updateDuck()
             return
         }
+        pendingLoweredBy = apps
         lowerWait = Task { [weak self] in
             try? await Task.sleep(for: Self.lowerDelay)
             guard !Task.isCancelled, let self else { return }
-            loweredBy = apps
+            lowerWait = nil
+            loweredBy = pendingLoweredBy
             updateDuck()
         }
     }
